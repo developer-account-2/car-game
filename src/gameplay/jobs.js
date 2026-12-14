@@ -339,7 +339,7 @@ export class Jobs {
         if (aligned && p.speed < 0.3) {
           job.hold += dt;
           if (job.hold > 1.2) {
-            const used = 75 - job.timeLeft;
+            const used = job.t;
             const medal = used < 20 ? 'gold' : used < 35 ? 'silver' : 'bronze';
             const pay = job.offer.pay + Math.round(({ gold: 300, silver: 150, bronze: 50 }[medal] + job.precision * 100) * PAY_SCALE);
             return this.finish(true, `Parked in ${used.toFixed(1)}s`, pay, { medal });

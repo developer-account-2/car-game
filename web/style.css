@@ -468,3 +468,45 @@ input[type=range] { accent-color: var(--accent); }
 .swatch { border-radius: 0; transform: skewX(-12deg); width: 34px; height: 26px; }
 .swatch.sel { box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(255,255,255,0.5); }
 .price { font-size: 24px; }
+
+/* ===== MISSIONS career ===== */
+.missions { width: min(920px, 94vw); max-height: 92vh; overflow: auto; }
+.ms-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
+.ms-stars { display: flex; align-items: center; gap: 6px; font-family: 'Russo One', sans-serif; font-size: 22px; }
+.ms-stars span { opacity: .6; font-size: 14px; }
+.lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.lv { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px 10px 14px; min-height: 96px;
+  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(0,0,0,.35)); border: 1px solid rgba(255,255,255,.1); color: #fff; text-align: left; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); transition: transform .12s, border-color .12s; }
+.lv::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--lc); }
+.lv:not(.locked):hover, .lv:not(.locked):active { transform: translateY(-2px); border-color: var(--lc); }
+.lv-n { font-family: 'Russo One', sans-serif; font-size: 26px; line-height: 1; color: var(--lc); }
+.lv-t { font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: .03em; }
+.lv-k { font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .08em; }
+.lv-s { margin-top: auto; display: flex; gap: 3px; }
+.lv.locked { opacity: .38; cursor: default; filter: grayscale(1); }
+.lv-lock { font-size: 11px; letter-spacing: .12em; }
+.st { display: inline-block; width: 16px; height: 16px; background: rgba(255,255,255,.18);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.st.on { background: #ffc93a; }
+.st.big { width: 46px; height: 46px; margin: 0 4px; }
+.st.big.on { animation: starpop .45s cubic-bezier(.2,1.6,.4,1) both; animation-delay: var(--d, 0s); }
+@keyframes starpop { from { transform: scale(0) rotate(-40deg); } to { transform: none; } }
+.res-stars { display: flex; justify-content: center; margin: 10px 0 4px; }
+.brief { width: min(560px, 94vw); border-top: 3px solid var(--lc); }
+.goals { display: grid; gap: 6px; margin: 10px 0; }
+.goal { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(255,255,255,.05); }
+.goal .st { width: 14px; height: 14px; }
+.goal small { color: #7cf29a; font-weight: 700; }
+.brief { max-height: 94vh; overflow: auto; }
+@media (max-height: 460px) {
+  .brief { padding: 12px 16px; }
+  .brief h2 { margin: 2px 0 4px; font-size: 22px; }
+  .brief .blurb { margin: 4px 0; font-size: 13px; }
+  .brief .lobby-rules { margin: 4px 0; }
+  .goals { gap: 3px; margin: 6px 0; }
+  .goal { padding: 3px 10px; }
+  .missions { padding: 12px 16px; }
+  .lv { min-height: 78px; padding: 7px 10px 7px 12px; }
+  .lv-n { font-size: 20px; }
+}

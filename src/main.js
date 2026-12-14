@@ -26,6 +26,7 @@ import { Pedestrians, personGeometry } from './traffic/pedestrians.js';
 import { AudioSystem } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
+import { LEVELS, CareerRun } from './gameplay/career.js';
 import { findRoute } from './gameplay/route.js';
 import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS, HillClimb } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';
@@ -661,7 +662,58 @@ class Game {
     } else if (id === 'mission') {
       this.pause(false);
       this.menus.jobs();
+    } else if (id === 'career') this.launchCareer();
+  }
+
+  /** Missions: play a numbered career level (see gameplay/career.js). */
+  startCareer(levelId) {
+    const level = LEVELS.find((l) => l.id === levelId);
+    if (!level) return;
+    if (this.jobs.active) this.jobs.cancel();
+    this.careerLevel = level;
+    this.career = null;
+    if (this.state === 'drive' || this.state === 'paused' || this.state === 'modal') {
+      this.menus.close();
+      this.state = 'drive';
+      this.launchCareer();
+    } else this.startMode('career');
+  }
+
+  launchCareer() {
+    const level = this.careerLevel;
+    if (!level) return;
+    const jobs = this.jobs;
+    const p = this.player.physics;
+    let offer = null;
+    for (let i = 0; i < 12 && !offer; i++) {
+      const start = level.kind === 'parking' ? jobs.parkingStart(p.x, p.z) : jobs.curbPoint(p.x, p.z, 40, 900);
+      if (!start) continue;
+      const o = jobs.makeOffer(level.kind, start);
+      if (jobs.valid(o)) offer = o;
     }
+    if (!offer) {
+      this.hud.toast('Mission unavailable here, try again', 'bad');
+      this.careerLevel = null;
+      return;
+    }
+    if (level.rules.vip) {
+      offer.vip = true;
+      offer.title = `VIP: ${offer.name}`;
+    }
+    // Start at the job: taxi at the kerb a little before the pickup, the rest on the spot.
+    const st = offer.start;
+    const back = level.kind === 'taxi' ? 25 : level.kind === 'parking' ? 12 : 0;
+    const yaw = st.yaw || 0;
+    this.player.teleport(st.x + Math.sin(yaw) * back, st.z + Math.cos(yaw) * back, yaw);
+    p.vx = 0;
+    p.vz = 0;
+    this.rig.snap(this.player);
+    this.waypoint = null;
+    this.career = new CareerRun(level);
+    const job = jobs.start(offer, p);
+    if (level.rules.timeScale && job.timeLeft !== undefined) job.timeLeft = Math.round(job.timeLeft * level.rules.timeScale);
+    this.hud.toast(`MISSION ${level.id}: ${level.title.toUpperCase()}`, 'gold');
+    setTimeout(() => this.state === 'drive' && this.career && this.hud.say('Mission', level.brief), 900);
   }
 
   startEngine() {
@@ -1035,6 +1087,8 @@ class Game {
         hud.toast(ev.text, ev.tone);
         break;
       case 'cancel':
+        this.career = null;
+        this.careerLevel = null;
         this.clearExtras();
         this.bayMarker.hide();
         this.routeTimer = 0;
@@ -1050,12 +1104,26 @@ class Game {
           this.audio.ui('success');
           this.haptic(80);
         } else this.audio.ui('fail');
+        const run = this.career;
+        if (run) {
+          const id = run.level.id;
+          const best = (this.save.career = this.save.career || {})[id] || 0;
+          r.stars = run.score(r);
+          r.bonus2 = run.reward(r.stars, best);
+          r.level = run.level;
+          r.best = Math.max(best, r.stars);
+          this.save.career[id] = r.best;
+          this.save.cash += r.bonus2;
+          this.career = null;
+          this.careerLevel = null;
+        }
         this.persist();
         this.jobs.refreshOffers(this.player.physics.x, this.player.physics.z);
         setTimeout(() => {
           if (this.state !== 'drive') return;
           this.modal();
-          this.menus.result(r);
+          if (r.level) this.menus.careerResult(r);
+          else this.menus.result(r);
         }, 600);
         break;
       }
@@ -1553,6 +1621,14 @@ class Game {
     } else {
       for (const m of this.offerMarkers) m.hide();
       jobs.update(dt, p, ev);
+      if (this.career && jobs.active) {
+        const v = this.career.update(dt, p, ev, jobs.active);
+        if (v && v.fail) jobs.finish(false, v.fail);
+        else if (v && v.warn) {
+          this.hud.toast(v.warn, 'bad');
+          this.audio.ui('fail');
+        }
+      }
       const job = jobs.active;
       if (job) {
         this.targetMarker.mat.uniforms.uColor.value.set(JOB_TYPES[job.kind].color);

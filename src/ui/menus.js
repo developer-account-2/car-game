@@ -1,6 +1,8 @@
 // Full-screen menus: title, pause, jobs, map, garage, settings, results.
 import { CARS, ratings } from '../vehicle/specs.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
+import { LEVELS, STAR_PAY, unlocked, totalStars } from '../gameplay/career.js';
+import { PAY_SCALE } from '../gameplay/economy.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { QUALITY } from '../config.js';
 
@@ -156,6 +158,7 @@ export class Menus {
     this.on(scr, '[data-a=settings]', () => this.settings('title'));
     const play = (id) => {
       if (id === 'city') return g.beginDrive();
+      if (id === 'mission') return this.missions();
       if (id === 'drag') return this.comingSoon({ id: 'drag', name: 'Drag Race', color: '#ff3b5c', icon: dragIcon, long: 'Online 1 vs 1 drag races: pick a name, find a player, race. Coming in the online update.' });
       const m = byId(id);
       if (m.track) this.modeLobby(m);
@@ -164,6 +167,99 @@ export class Menus {
     };
     this.on(scr, '[data-main]', (el) => play(el.dataset.main));
     this.on(scr, '[data-mode]', (el) => play(el.dataset.mode));
+  }
+
+  // ---------------- Missions career ----------------
+  missions(from = 'title') {
+    const g = this.game;
+    const car = g.save.career || {};
+    const starRow = (n) => [1, 2, 3].map((k) => `<i class="st${k <= n ? ' on' : ''}"></i>`).join('');
+    const tiles = LEVELS.map((l) => {
+      const open = unlocked(car, l.id);
+      const t = JOB_TYPES[l.kind];
+      return `<button class="lv${open ? '' : ' locked'}" data-lv="${l.id}" style="--lc:${t.color}" ${open ? '' : 'disabled'}>
+        <span class="lv-n">${l.id}</span>
+        <span class="lv-t">${esc(l.title)}</span>
+        <span class="lv-k">${esc(t.label)}</span>
+        <span class="lv-s">${open ? starRow(car[l.id] || 0) : '<b class="lv-lock">LOCKED</b>'}</span>
+      </button>`;
+    }).join('');
+    const scr = this.mount('missions', `
+      <div class="panel glass missions">
+        <div class="ms-head">
+          <div><div class="kicker">Career</div><h2>Missions</h2></div>
+          <div class="ms-stars"><i class="st on"></i><b>${totalStars(car)}</b><span>/ ${LEVELS.length * 3}</span></div>
+        </div>
+        <div class="lv-grid">${tiles}</div>
+        <div style="margin-top:12px;display:flex;gap:10px;justify-content:space-between">
+          <button class="btn small" data-a="board">Free job board</button>
+          <button class="btn" data-a="back">Back</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-lv]', (el) => this.missionBrief(Number(el.dataset.lv), from));
+    this.on(scr, '[data-a=back]', () => (from === 'title' ? this.title() : this.pause()));
+    this.on(scr, '[data-a=board]', () => (from === 'title' ? g.startMode('mission') : this.jobs()));
+  }
+
+  missionBrief(id, from) {
+    const g = this.game;
+    const l = LEVELS.find((x) => x.id === id);
+    const best = (g.save.career || {})[id] || 0;
+    const rules = [];
+    if (l.rules.noCrash) rules.push('One crash fails the mission');
+    if (l.rules.noRed) rules.push('Running a red light fails the mission');
+    if (l.rules.speedLimit) rules.push(`Speed limit ${l.rules.speedLimit} km/h (3 warnings fail)`);
+    if (l.rules.vip) rules.push('Passenger comfort must stay above 55%');
+    if (l.rules.minMedal) rules.push(`At least a ${l.rules.minMedal} medal to pass`);
+    const pay = (k) => `$${Math.round(STAR_PAY[k] * PAY_SCALE).toLocaleString('en-US')}`;
+    const scr = this.mount('brief', `
+      <div class="panel glass brief" style="--lc:${JOB_TYPES[l.kind].color}">
+        <div class="kicker">Mission ${l.id} • ${esc(JOB_TYPES[l.kind].label)}</div>
+        <h2>${esc(l.title)}</h2>
+        <p class="blurb">${esc(l.brief)}</p>
+        ${rules.length ? `<ul class="lobby-rules">${rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+        <div class="goals">
+          <div class="goal"><span>${[1].map(() => '<i class="st on"></i>').join('')}</span><b>Complete</b><small>${pay(1)}</small></div>
+          <div class="goal"><span><i class="st on"></i><i class="st on"></i></span><b>${esc(l.hint[0])}</b><small>${pay(2)}</small></div>
+          <div class="goal"><span><i class="st on"></i><i class="st on"></i><i class="st on"></i></span><b>${esc(l.hint[1])}</b><small>${pay(3)}</small></div>
+        </div>
+        <div class="kicker">${best ? `Best: ${best} star${best > 1 ? 's' : ''}` : 'Not completed yet'}</div>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn" data-a="back">Back</button>
+          <button class="btn primary" data-a="go">Start mission</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-a=back]', () => this.missions(from));
+    this.on(scr, '[data-a=go]', () => g.startCareer(id));
+  }
+
+  careerResult(r) {
+    const g = this.game;
+    const l = r.level;
+    const stars = [1, 2, 3].map((k) => `<i class="st big${k <= r.stars ? ' on' : ''}" style="--d:${k * 0.18}s"></i>`).join('');
+    const next = LEVELS.find((x) => x.id === l.id + 1);
+    const canNext = next && unlocked(g.save.career || {}, next.id);
+    const scr = this.mount('result', `
+      <div class="result glass career-res">
+        <div class="kicker">Mission ${l.id} • ${esc(l.title)}</div>
+        <div class="big">${r.success && r.stars ? 'Mission complete' : 'Mission failed'}</div>
+        <div class="res-stars">${stars}</div>
+        <div class="kicker" style="margin-top:6px">${esc(r.text)}</div>
+        ${r.success ? `<div class="pay">+$${(r.pay + (r.bonus2 || 0)).toLocaleString('en-US')}</div>` : ''}
+        ${r.bonus2 ? `<div class="kicker">Star bonus $${r.bonus2.toLocaleString('en-US')}</div>` : ''}
+        <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn" data-a="list">Missions</button>
+          <button class="btn" data-a="retry">Retry</button>
+          ${canNext ? '<button class="btn primary" data-a="next">Next mission</button>' : '<button class="btn primary" data-a="ok">Keep driving</button>'}
+        </div>
+      </div>`, 'clear');
+    this.on(scr, '[data-a=retry]', () => g.startCareer(l.id));
+    this.on(scr, '[data-a=next]', () => g.startCareer(next.id));
+    this.on(scr, '[data-a=ok]', () => g.resume());
+    this.on(scr, '[data-a=list]', () => {
+      g.pause(false);
+      this.missions('pause');
+    });
   }
 
   // ---------------- track modes: loading, lobby, results ----------------
@@ -296,7 +392,7 @@ export class Menus {
         <h2>Solace Bay</h2>
         <div class="pause-grid">
           <button class="btn primary" data-a="resume">Resume</button>
-          <button class="btn" data-a="jobs">Job board</button>
+          <button class="btn" data-a="jobs">Missions</button>
           <button class="btn" data-a="map">City map</button>
           <button class="btn" data-a="garage">Garage</button>
           <button class="btn" data-a="settings">Settings</button>
@@ -319,7 +415,7 @@ export class Menus {
         <div style="margin-top:14px;text-align:right"><button class="btn small" data-a="title">Save &amp; exit to title</button></div>
       </div>`);
     this.on(scr, '[data-a=resume]', () => g.resume());
-    this.on(scr, '[data-a=jobs]', () => this.jobs());
+    this.on(scr, '[data-a=jobs]', () => this.missions('pause'));
     this.on(scr, '[data-a=map]', () => this.map());
     this.on(scr, '[data-a=garage]', () => g.openGarage('pause'));
     this.on(scr, '[data-a=settings]', () => this.settings('pause'));

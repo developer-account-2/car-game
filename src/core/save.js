@@ -10,6 +10,7 @@ export const DEFAULT_SAVE = {
   stats: { distance: 0, jobs: 0, bestDrift: 0, topSpeed: 0, playTime: 0 },
   postcards: [],
   medals: {},
+  career: {}, // mission level id -> best stars (0-3)
   reputation: 0,
   settings: {
     quality: null, // null = auto
