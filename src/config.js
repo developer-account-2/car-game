@@ -72,6 +72,33 @@ export const QUALITY = {
   },
 };
 
+/**
+ * Preset adjusted for the device. On phones, High used a 2x MSAA half-float
+ * render target at up to 1.6x resolution, a 2048 shadow map and 2k textures:
+ * enough GPU memory and bandwidth to stall or freeze mid-range Android
+ * WebViews. Phones keep High's look (bloom, shadows, clearcoat) at a cost
+ * they can hold.
+ */
+export function presetFor(name, nav = typeof navigator !== 'undefined' ? navigator : {}) {
+  const base = QUALITY[name] || QUALITY.medium;
+  const mobile = /Android|iPhone|iPad|Mobile/i.test(nav.userAgent || '');
+  if (!mobile) return base;
+  const mem = nav.deviceMemory || 4;
+  const q = { ...base };
+  if (name === 'high') {
+    q.msaa = 0;
+    q.maxPixelRatio = 1.35;
+    q.minPixelRatio = 0.7;
+    q.shadowMapSize = 1536;
+    if (mem < 8) q.textureTier = '1k';
+  }
+  if (name === 'medium') {
+    q.maxPixelRatio = 1.2;
+    q.shadowMapSize = 1024;
+  }
+  return q;
+}
+
 // Pick a starting preset from cheap device hints; the dynamic resolution
 // system then fine-tunes at runtime.
 export function guessQuality() {

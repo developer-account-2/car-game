@@ -16,9 +16,10 @@ import { buildTrafficGeometry } from '../vehicle/model.js';
 
 export const HW = {
   lanes: 4,
-  laneW: 3.7,
-  shoulder: 2.4,
-  rail: 10.3, // guardrail offset from the centre line
+  laneW: 4.1, // wide motorway lanes: room to thread traffic at speed
+  shoulder: 3.4,
+  rail: 12.0, // guardrail offset from the centre line
+  startWall: 12, // container wall across the road behind the start (s, m)
   step: 4, // metres between centre-line samples
   chunk: 160, // metres per scenery chunk
   ahead: 1500, // build scenery this far ahead
@@ -29,6 +30,7 @@ export const HW = {
   crashes: 3,
 };
 HW.half = (HW.lanes * HW.laneW) / 2 + HW.shoulder;
+const VERGE = HW.rail + 0.3; // where the grass embankment starts
 export const LANES = Array.from({ length: HW.lanes }, (_, k) => (k - (HW.lanes - 1) / 2) * HW.laneW);
 
 /** Road curvature (1/m, + = left) as a function of distance. */
@@ -313,15 +315,16 @@ export class HighwayMode extends TrackMode {
     strip([-HW.half, 0, HW.half], this.mats.asphalt, { yFn: (p) => p.y + 0.02 });
     this.group.add(g);
     this.chunks.set(c, { c, group: g });
+    if (c === 0) g.add(this.startWall());
     yield;
     // Verges: embankments rolling away to both sides.
     const verge = (sd) => {
-      const lats = [10.6, 14, 20, 30, 45, 70].map((l) => l * sd);
+      const lats = [VERGE, VERGE + 3.4, 20, 30, 45, 70].map((l) => l * sd);
       strip(sd > 0 ? lats : lats.slice().reverse(), this.mats.grass, {
         yFn: (p, lat) => {
           const a = Math.abs(lat);
           const bank = Math.sin(p.x * 0.013 + p.z * 0.011) * 0.5 + Math.sin(p.x * 0.031 - p.z * 0.027) * 0.3;
-          return p.y - 0.4 - Math.min(1, (a - 10.6) / 12) * (2 + bank * 3) + Math.max(0, a - 30) * bank * 0.12;
+          return p.y - 0.4 - Math.min(1, (a - VERGE) / 12) * (2 + bank * 3) + Math.max(0, a - 30) * bank * 0.12;
         },
       });
     };
@@ -390,7 +393,7 @@ export class HighwayMode extends TrackMode {
       const lat = sd * (20 + rng() * 48);
       const a = Math.abs(lat);
       const bank = Math.sin(p.x * 0.013 + p.z * 0.011) * 0.5 + Math.sin(p.x * 0.031 - p.z * 0.027) * 0.3;
-      const y = p.y - 0.4 - Math.min(1, (a - 10.6) / 12) * (2 + bank * 3) + Math.max(0, a - 30) * bank * 0.12;
+      const y = p.y - 0.4 - Math.min(1, (a - VERGE) / 12) * (2 + bank * 3) + Math.max(0, a - 30) * bank * 0.12;
       trees.push({ x: p.x - p.tz * lat, y, z: p.z + p.tx * lat, s: 0.8 + rng() * 0.6 });
     }
     const m4 = new THREE.Matrix4();
@@ -413,6 +416,61 @@ export class HighwayMode extends TrackMode {
     g.add(poles);
     // Overhead sign every 1.6 km.
     if (c % 10 === 5 && typeof document !== 'undefined') g.add(this.signGantry(rows[20], Math.round((s0 + 80) / 1000)));
+  }
+
+  /** Stacked shipping containers across the road behind the start line. */
+  startWall() {
+    const g = new THREE.Group();
+    const p = this.road.at(HW.startWall, {});
+    const L = 12.2;
+    const H = 2.6;
+    const D = 2.45;
+    if (!this.containerMats) {
+      const mk = (hex) => {
+        const mat = new THREE.MeshStandardMaterial({ color: hex, metalness: 0.35, roughness: 0.55 });
+        if (typeof document !== 'undefined') {
+          // Corrugated steel: vertical ribs with a little grime at the base.
+          const cv = document.createElement('canvas');
+          cv.width = 256;
+          cv.height = 64;
+          const x = cv.getContext('2d');
+          x.fillStyle = '#fff';
+          x.fillRect(0, 0, 256, 64);
+          for (let i = 0; i < 256; i += 8) {
+            x.fillStyle = 'rgba(0,0,0,0.22)';
+            x.fillRect(i, 0, 3, 64);
+            x.fillStyle = 'rgba(255,255,255,0.5)';
+            x.fillRect(i + 4, 0, 1, 64);
+          }
+          const gr = x.createLinearGradient(0, 40, 0, 64);
+          gr.addColorStop(0, 'rgba(60,40,20,0)');
+          gr.addColorStop(1, 'rgba(60,40,20,0.45)');
+          x.fillStyle = gr;
+          x.fillRect(0, 0, 256, 64);
+          const t = new THREE.CanvasTexture(cv);
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = 4;
+          mat.map = t;
+        }
+        return mat;
+      };
+      this.containerMats = [0xb3392b, 0x1f5c8f, 0x2f7d4a, 0xd08a1e, 0x6b6f75].map(mk);
+    }
+    const box = new THREE.BoxGeometry(L, H, D);
+    // Two layers, offset like a real stack, wider than the guardrails.
+    const layout = [
+      [-L / 2 - 0.1, 0, 0], [L / 2 + 0.1, 0, 1], [-L - 0.4, 0, 2], [L + 0.4, 0, 3],
+      [0, 1, 4], [-L + 0.6, 1, 1], [L - 0.6, 1, 2],
+    ];
+    for (const [lat, layer, mi] of layout) {
+      const m = new THREE.Mesh(box, this.containerMats[mi % this.containerMats.length]);
+      m.position.set(p.x - p.tz * lat, p.y + H / 2 + layer * H, p.z + p.tx * lat);
+      m.rotation.y = Math.atan2(p.tx, p.tz) + Math.PI / 2;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      g.add(m);
+    }
+    return g;
   }
 
   signGantry(p, km) {
@@ -599,6 +657,16 @@ export class HighwayMode extends TrackMode {
       ph.x -= rx * over;
       ph.z -= rz * over;
       impact = Math.max(impact, respond(ph, -rx, -rz, ph.x + rx * ph.halfW, ph.z + rz * ph.halfW, 0.1, 0.25));
+    }
+    // Container wall behind the start: no driving back down the road.
+    const back = HW.startWall + 1.25 + ph.halfL;
+    if (n.s < back) {
+      const p = this.road.at(n.s, this.tmpP);
+      const over = back - n.s;
+      ph.x += p.tx * over;
+      ph.z += p.tz * over;
+      // A bump, not a crash: it never costs one of the run's three lives.
+      respond(ph, p.tx, p.tz, ph.x - p.tx * ph.halfL, ph.z - p.tz * ph.halfL, 0.05, 0.4);
     }
     // Traffic.
     for (const c of this.cars) {

@@ -10,6 +10,7 @@ export class Input {
     this.tilt = { enabled: false, steer: 0 };
     this.state = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
     this.kbSteer = 0;
+    this.thr = 0; // smoothed throttle actually sent to the car
     this.sensitivity = 1;
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -77,7 +78,12 @@ export class Input {
     let steer = this.kbSteer + t.steer + gp.steer;
     if (this.tilt.enabled) steer += this.tilt.steer;
     this.state.steer = clamp(steer * this.sensitivity, -1, 1);
-    this.state.throttle = Math.max(kbThrottle, t.throttle, gp.throttle);
+    // The pedal opens progressively (about 0.35 s from closed to wide open)
+    // so a tap no longer slams full power into the wheels; lifting is quick.
+    const want = Math.max(kbThrottle, t.throttle, gp.throttle);
+    const thrRate = want > this.thr ? 2.8 : 9;
+    this.thr += Math.sign(want - this.thr) * Math.min(Math.abs(want - this.thr), thrRate * dt);
+    this.state.throttle = this.thr;
     this.state.brake = Math.max(kbBrake, t.brake, gp.brake);
     this.state.handbrake = this.down('Space') || t.handbrake || gp.handbrake;
     // Nitro: Shift / N, the on-screen NITRO button, or gamepad RB / B.

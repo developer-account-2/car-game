@@ -15,7 +15,7 @@ export const DEFAULT_SAVE = {
     quality: null, // null = auto
     steering: 'wheel', // wheel | buttons | tilt
     sensitivity: 1,
-    wheelRotation: 450, // degrees the steering wheel turns to full lock (90-900)
+    wheelRotation: 270, // degrees the steering wheel turns to full lock (90-900)
     trafficDensity: 50, // Endless Highway lobby, percent
     music: 0.5,
     sfx: 0.9,

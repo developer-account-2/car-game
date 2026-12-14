@@ -1,6 +1,6 @@
 // Solace Bay - entry point, game state machine and main loop.
 import * as THREE from 'three';
-import { QUALITY, guessQuality, DAY_LENGTH } from './config.js';
+import { presetFor, guessQuality, DAY_LENGTH } from './config.js';
 import { loadSave, writeSave, resetSave } from './core/save.js';
 import { Input } from './core/input.js';
 import { Perf } from './core/perf.js';
@@ -52,7 +52,7 @@ class Game {
   constructor() {
     this.save = loadSave();
     this.qualityName = this.save.settings.quality || guessQuality();
-    this.quality = QUALITY[this.qualityName];
+    this.quality = presetFor(this.qualityName);
     this.isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     const canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality.antialias, powerPreference: 'high-performance', stencil: false });

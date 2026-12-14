@@ -26,8 +26,8 @@ export class TouchControls {
     this.el.innerHTML = `
       <div class="ctl wheel">${WHEEL_SVG}</div>
       <div class="ctl arrows hidden"><div class="ab" data-dir="-1">&#9664;</div><div class="ab" data-dir="1">&#9654;</div></div>
-      <div class="ctl pedal brake"><span>BRAKE</span></div>
-      <div class="ctl pedal gas"><span>GAS</span></div>
+      <div class="ctl pedal brake"><i class="pfill"></i><span>BRAKE</span></div>
+      <div class="ctl pedal gas"><i class="pfill"></i><span>GAS</span></div>
       <div class="ctl cbtn hb">HAND<br>BRAKE</div>
       <div class="ctl nitro"><svg viewBox="0 0 64 64"><circle class="nt-track" cx="32" cy="32" r="28"/><circle class="nt-fill" cx="32" cy="32" r="28"/></svg><span>NITRO</span></div>
       <div class="ctl side-btns">
@@ -43,6 +43,10 @@ export class TouchControls {
     this.angle = 0; // degrees
     this.wheelPointer = null;
     this.bindWheel();
+    // Never leave a pedal or the wheel held when the app is backgrounded.
+    const release = () => { this.releaseAll(); this.input.touch.steer = 0; };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+    window.addEventListener('blur', release);
     this.bindArrows();
     this.bindPedal(this.el.querySelector('.gas'), 'throttle');
     this.bindPedal(this.el.querySelector('.brake'), 'brake');
@@ -77,12 +81,8 @@ export class TouchControls {
   show(on) {
     this.el.classList.toggle('hidden', !on);
     if (!on) {
-      const t = this.input.touch;
-      t.throttle = 0;
-      t.brake = 0;
-      t.steer = 0;
-      t.handbrake = false;
-      t.boost = false;
+      this.releaseAll();
+      this.input.touch.steer = 0;
     }
   }
 
@@ -113,15 +113,26 @@ export class TouchControls {
       const r = el.getBoundingClientRect();
       return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
     };
+    // Finger distance from the hub as a fraction of the wheel radius: near
+    // the hub atan2 jumps wildly, which made the wheel snap or seem stuck.
+    const radiusFrac = (e) => {
+      const r = el.getBoundingClientRect();
+      return Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) / (r.width / 2);
+    };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
+      if (this.wheelPointer !== null) return; // keep the finger already steering
+      try { el.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ }
       this.wheelPointer = e.pointerId;
       lastAng = angleOf(e);
     });
     el.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.wheelPointer) return;
       const a = angleOf(e);
+      if (radiusFrac(e) < 0.18) {
+        lastAng = a;
+        return;
+      }
       let d = a - lastAng;
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
@@ -135,6 +146,22 @@ export class TouchControls {
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    // Android WebView can drop pointer capture (system gesture, notification
+    // shade, a menu opening) without a pointerup: the wheel then never let
+    // go and stopped self-centring. Treat a lost capture as a release.
+    el.addEventListener('lostpointercapture', up);
+  }
+
+  /** Release every control (pause, menus, app sent to background). */
+  releaseAll() {
+    this.wheelPointer = null;
+    if (this.heldArrows) this.heldArrows.clear();
+    for (const r of this.releasers || []) r();
+    const t = this.input.touch;
+    t.throttle = 0;
+    t.brake = 0;
+    t.handbrake = false;
+    t.boost = false;
   }
 
   bindArrows() {
@@ -153,44 +180,75 @@ export class TouchControls {
       };
       b.addEventListener('pointerup', up);
       b.addEventListener('pointercancel', up);
+      b.addEventListener('lostpointercapture', up);
     }
     this.heldArrows = held;
   }
 
+  /**
+   * Analog pedal. A light touch gives a gentle, part pedal; sliding the
+   * finger up the pedal presses it further, up to full at the top travel.
+   * The travel is relative to where the finger landed, so it works wherever
+   * the thumb hits the pedal.
+   */
   bindPedal(el, key) {
-    const pointers = new Set();
+    const BASE = key === 'throttle' ? 0.22 : 0.35; // value on first touch
+    const fill = el.querySelector('.pfill');
+    const ptrs = new Map(); // pointerId -> startY
+    let value = 0;
+    const set = (v) => {
+      value = v;
+      this.input.touch[key] = v;
+      el.classList.toggle('on', v > 0);
+      if (fill) fill.style.transform = `scaleY(${v.toFixed(3)})`;
+    };
+    const travel = () => Math.max(60, el.getBoundingClientRect().height * 0.75);
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      pointers.add(e.pointerId);
-      this.input.touch[key] = 1;
-      el.classList.add('on');
+      try { el.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
+      ptrs.set(e.pointerId, e.clientY);
+      if (ptrs.size === 1) set(BASE);
       this.cb.haptic && this.cb.haptic(8);
     });
+    el.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      const dy = ptrs.get(e.pointerId) - e.clientY; // up = positive
+      const v = Math.min(1, Math.max(BASE, BASE + (dy / travel()) * (1 - BASE)));
+      if (Math.abs(v - value) > 0.01) set(v);
+    });
     const up = (e) => {
-      pointers.delete(e.pointerId);
-      if (!pointers.size) {
-        this.input.touch[key] = 0;
-        el.classList.remove('on');
-      }
+      if (!ptrs.delete(e.pointerId)) return;
+      if (!ptrs.size) set(0);
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+    (this.releasers ||= []).push(() => { ptrs.clear(); set(0); });
   }
 
   bindHold(el, fn) {
+    const ptrs = new Set();
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch (_) { /* gone */ }
+      ptrs.add(e.pointerId);
       el.classList.add('on');
       fn(true);
     });
-    const up = () => {
+    const up = (e) => {
+      if (!ptrs.delete(e.pointerId) || ptrs.size) return;
       el.classList.remove('on');
       fn(false);
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+    (this.releasers ||= []).push(() => {
+      if (!ptrs.size) return;
+      ptrs.clear();
+      el.classList.remove('on');
+      fn(false);
+    });
   }
 
   update(dt) {
