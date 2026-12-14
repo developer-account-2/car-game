@@ -1368,6 +1368,7 @@ class Game {
     } // end city branch
     // ---- effects, audio, camera ----
     const surface = SURF_NAMES[player.surfaceType];
+    player.surfaceRough = surface === 'dirt' || surface === 'grass' || surface === 'sand' ? 1 : surface === 'curb' ? 0.6 : 0.15;
     this.effects.carEffects(player, dt, surface);
     this.audio.updateEngine(p, dt);
     // ---- nitro feedback: flames, FOV punch, speed lines, roar ----
@@ -1379,7 +1380,7 @@ class Game {
     this.touch.setNitro(this.nitro.tank, boosting);
     // Gear-change punch: tiny camera kick + haptic tick.
     if (p.shiftEvent > 0 && p.throttleOut > 0.5) {
-      this.rig.addShake(0.07);
+      this.rig.addShake(0.2);
       this.haptic(12);
     }
     // Speed vignette: edges close in a little at high speed.
@@ -1410,6 +1411,7 @@ class Game {
     const pj = this.jobs.active;
     this.rig.parkingAssist = !track && !!(pj && pj.kind === 'parking' && pj.dist !== undefined && pj.dist < 30 && p.speed < 6);
     if (!this.freezeCam) this.rig.update(dt, player);
+    this.post.setMotion(this.state === 'drive' ? p.speed : 0, this.rig.boostFx || 0);
     // ---- HUD ----
     if (track) {
       this.hud.setCash(this.save.cash + Math.round(track.cash));

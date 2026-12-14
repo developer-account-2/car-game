@@ -6,6 +6,35 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+// Final grade in display space: filmic contrast, a little less saturation
+// (the cartoon look is mostly over-saturated colour), warm highlights /
+// cool shadows, a vignette and radial speed blur that grows with speed.
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uBlur: { value: 0 }, uSat: { value: 0.9 }, uContrast: { value: 1.08 }, uVig: { value: 0.32 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uBlur, uSat, uContrast, uVig; varying vec2 vUv;
+    void main() {
+      vec2 c = vec2(0.5, 0.56);
+      vec2 d = vUv - c;
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+      if (uBlur > 0.001) {
+        // Radial blur toward the vanishing point; the centre stays sharp.
+        float k = uBlur * smoothstep(0.08, 0.55, length(d));
+        vec3 acc = col;
+        for (int i = 1; i < 6; i++) acc += texture2D(tDiffuse, vUv - d * k * float(i) * 0.012).rgb;
+        col = acc / 6.0;
+      }
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(l), col, uSat);
+      col = (col - 0.5) * uContrast + 0.5;
+      col += vec3(0.018, 0.006, -0.014) * smoothstep(0.45, 1.0, l) + vec3(-0.012, 0.0, 0.016) * (1.0 - smoothstep(0.0, 0.35, l));
+      col *= 1.0 - uVig * smoothstep(0.35, 0.95, length(d * vec2(1.0, 0.8)) * 1.35);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }`,
+};
 
 export class Post {
   constructor(renderer, scene, camera, { bloom = false, msaa = 0 } = {}) {
@@ -29,6 +58,16 @@ export class Post {
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.45, 1.0);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(this.grade);
+  }
+
+  /** Speed (m/s) and nitro drive the radial blur. */
+  setMotion(speed, boost = 0) {
+    if (!this.grade) return;
+    const b = Math.max(0, Math.min(1, (speed - 28) / 60)) + boost * 0.5;
+    const u = this.grade.uniforms.uBlur;
+    u.value += (b - u.value) * 0.1;
   }
 
   setBloom(on) {

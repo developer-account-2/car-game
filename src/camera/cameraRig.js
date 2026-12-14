@@ -60,9 +60,18 @@ export class CameraRig {
       const near = this.mode === 'near';
       // Parking assist eases the camera up into a near-overhead view.
       this.assist = damp(this.assist || 0, this.parkingAssist ? 1 : 0, 2.5, dt);
-      const dist = (near ? 5.2 : 7.4) + clamp(speed * 0.045, 0, 2.2) + car.spec.dims.length * 0.35 - this.assist * 2.0;
-      const height = (near ? 1.9 : 2.7) + car.spec.dims.height * 0.35 + this.assist * 4.2;
-      const want = this.tmp.set(carPos.x - fx * dist, carPos.y + height, carPos.z - fz * dist);
+      // Low, tight chase camera (racing-game framing, not a drone shot).
+      // G-forces move it: it trails back under acceleration, surges in
+      // under braking and swings out in corners.
+      const g = this.gforce(dt, p, snap);
+      const L = car.spec.dims.length;
+      const Hc = car.spec.dims.height;
+      const dist = (near ? 3.6 : 4.6) + L * 0.42 + clamp(speed * 0.02, 0, 1.4) + clamp(g.lon * 0.09, -0.5, 0.9) - this.assist * 1.2;
+      const height = (near ? 0.95 : 1.25) + Hc * 0.42 - clamp(speed * 0.0025, 0, 0.25) + clamp(-g.lon * 0.02, -0.08, 0.12) + this.assist * 4.6;
+      const rx = -fz;
+      const rz = fx;
+      const swing = clamp(g.lat * 0.06, -0.55, 0.55); // swings to the outside of the turn
+      const want = this.tmp.set(carPos.x - fx * dist + rx * swing, carPos.y + height, carPos.z - fz * dist + rz * swing);
       this.pullIn(carPos, want);
       if (snap) this.pos.copy(want);
       else {
@@ -73,9 +82,14 @@ export class CameraRig {
         // Never let the camera lag too far behind at high speed.
         this.pos.y = lerp(this.pos.y, want.y, 1 - Math.exp(-dt * 6));
       }
-      this.look.set(carPos.x + fx * 3.5 * (1 - this.assist * 0.3), carPos.y + 1.15 - this.assist * 0.6, carPos.z + fz * 3.5 * (1 - this.assist * 0.3));
-      fov = this.fovBase + clamp((speed - 10) * 0.35, 0, 18);
+      const ahead = 4 + clamp(speed * 0.04, 0, 3);
+      this.look.set(carPos.x + fx * ahead * (1 - this.assist * 0.3), carPos.y + Hc * 0.62 - this.assist * 0.6, carPos.z + fz * ahead * (1 - this.assist * 0.3));
+      // Speed widens the view; a hard launch kicks it a little wider still.
+      fov = this.fovBase + clamp((speed - 8) * 0.26, 0, 20) + clamp(g.lon * 0.25, 0, 3);
+      this.roll = clamp(-g.lat * 0.0045, -0.05, 0.05); // leans out of the turn
     } else if (this.mode === 'cockpit') {
+      const g = this.gforce(dt, p, snap);
+      this.roll = clamp(-g.lat * 0.003, -0.035, 0.035);
       // Driver's eye, riding the suspension; looks back with the mirror key.
       const it = car.model.interior;
       car.model.body.updateMatrixWorld();
@@ -86,6 +100,7 @@ export class CameraRig {
       this.look.copy(this.tmp);
       fov = 64 + clamp((speed - 10) * 0.22, 0, 10);
     } else if (this.mode === 'bumper') {
+      this.roll = 0;
       const fy = -Math.sin(p.yaw + (this.lookBack ? Math.PI : 0));
       const fzz = -Math.cos(p.yaw + (this.lookBack ? Math.PI : 0));
       const h = car.spec.dims.height * 0.78;
@@ -93,6 +108,7 @@ export class CameraRig {
       this.look.set(carPos.x + fy * 20, carPos.y + h - 0.6, carPos.z + fzz * 20);
       fov = 70 + clamp((speed - 10) * 0.3, 0, 15);
     } else if (this.mode === 'cinematic') {
+      this.roll = 0;
       // Roadside shots that re-place themselves ahead of the car.
       this.cine.timer -= dt;
       const d = this.cine.pos.distanceTo(carPos);
@@ -116,17 +132,26 @@ export class CameraRig {
     if (this.mode !== 'cinematic') fov += this.boostFx * 12;
 
     // Shake: impacts plus a little high-speed buzz.
-    this.shake = damp(this.shake, 0, 4, dt);
-    const buzz = clamp((speed - 30) / 40, 0, 1) * 0.04 + this.boostFx * 0.05;
-    const s = this.shake * 0.35 + buzz;
+    // Camera motion: smooth layered noise, not per-frame random jitter.
+    //  - road vibration rising with speed (much stronger off tarmac)
+    //  - impacts, landings and gear shifts via addShake()
+    this.shake = damp(this.shake, 0, 5, dt);
+    this.t = (this.t || 0) + dt;
+    const t = this.t;
+    const rough = car.surfaceRough ?? 0.15;
+    const vib = clamp(speed / 45, 0, 1) * (0.012 + rough * 0.05) + this.boostFx * 0.018;
+    const hit = this.shake * 0.22;
+    const f = 1 + speed * 0.06; // vibration gets faster with speed
+    const nx = Math.sin(t * 13.1 * f) * 0.5 + Math.sin(t * 23.7 * f + 1.3) * 0.3 + Math.sin(t * 5.3 + 0.7) * 0.2;
+    const ny = Math.sin(t * 17.3 * f + 2.1) * 0.5 + Math.sin(t * 29.9 * f) * 0.3 + Math.sin(t * 7.1 + 1.9) * 0.2;
+    const hx = Math.sin(t * 41) * 0.6 + Math.sin(t * 67 + 0.4) * 0.4;
+    const hy = Math.sin(t * 37 + 1.1) * 0.6 + Math.sin(t * 59 + 2.3) * 0.4;
     cam.position.copy(this.pos);
-    if (s > 0.001) {
-      cam.position.x += (Math.random() - 0.5) * s;
-      cam.position.y += (Math.random() - 0.5) * s;
-      cam.position.z += (Math.random() - 0.5) * s;
-    }
+    cam.position.x += nx * vib * 0.6 + hx * hit;
+    cam.position.y += ny * vib + hy * hit;
     cam.lookAt(this.look);
-    // Cockpit needs a close near plane for the wheel and dashboard.
+    const r = this.roll || 0;
+    if (r) cam.rotateZ(r);
     const near = this.mode === 'cockpit' ? 0.06 : 0.3;
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) {
       cam.fov = snap ? fov : damp(cam.fov, fov, 3, dt);
@@ -136,6 +161,24 @@ export class CameraRig {
   }
 
   // Pull the camera toward the car if a building sits in between.
+  /** Smoothed longitudinal / lateral acceleration of the car (m/s^2). */
+  gforce(dt, p, snap) {
+    const g = this.g || (this.g = { lon: 0, lat: 0, v: 0 });
+    const v = p.forwardSpeed || 0;
+    if (snap || dt <= 0) {
+      g.v = v;
+      g.lon = 0;
+      g.lat = 0;
+      return g;
+    }
+    const lon = clamp((v - g.v) / dt, -30, 30);
+    g.v = v;
+    const lat = clamp((p.r || 0) * v, -30, 30); // centripetal: yaw rate x speed
+    g.lon = damp(g.lon, lon, 3, dt);
+    g.lat = damp(g.lat, lat, 2.5, dt);
+    return g;
+  }
+
   pullIn(from, to) {
     if (!this.collision) return;
     const steps = 6;
