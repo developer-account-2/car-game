@@ -78,12 +78,12 @@ test('economy report', () => {
   console.log(`# economy: ${money(perMin)}/min of missions, all cars in ~${mins.toFixed(0)} min`);
 });
 
-test('dashboard lists the 6 game modes, all playable; the 4 track modes have lobbies', async () => {
+test('dashboard lists the 7 game modes, all playable; the 5 track modes have lobbies', async () => {
   const { GAME_MODES } = await import('../src/ui/menus.js');
   const { TRACK_MODES } = await import('../src/modes/registry.js');
-  assert.deepEqual(GAME_MODES.map((m) => m.name), ['Highway', 'Offroad Track', 'Drift Cuts', 'Speed Test', 'Parking', 'Mission']);
+  assert.deepEqual(GAME_MODES.map((m) => m.name), ['Highway', 'Mountains', 'Offroad Track', 'Drift Cuts', 'Speed Test', 'Parking', 'Mission']);
   assert.ok(GAME_MODES.every((m) => m.ready), 'nothing says Coming soon any more');
-  assert.deepEqual(GAME_MODES.filter((m) => m.track).map((m) => m.id), ['highway', 'offroad', 'drift', 'speed']);
+  assert.deepEqual(GAME_MODES.filter((m) => m.track).map((m) => m.id), ['highway', 'mountain', 'offroad', 'drift', 'speed']);
   for (const m of GAME_MODES.filter((x) => x.track)) {
     assert.ok(TRACK_MODES[m.id], `${m.id} has a mode`);
     assert.ok(m.rules.length >= 3, `${m.id} lobby rules`);

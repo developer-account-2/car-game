@@ -13,6 +13,9 @@ export const GAME_MODES = [
   { id: 'highway', name: 'Highway', color: '#59b8ff', ready: true, track: true, rules: ['Endless: the motorway never ends', 'Cash for distance, more the faster you go', 'Near misses above 90 km/h pay out and refill nitro', 'Three heavy crashes and the run is over'], desc: 'Flat out on the coastal motorway',
     long: 'A long, fast motorway out of the bay: weave through traffic, chain near misses and keep the nitro lit.',
     icon: svg('<path d="M18 6 L8 42"/><path d="M30 6 L40 42"/><path d="M24 8 v5 M24 19 v6 M24 31 v8"/>') },
+  { id: 'mountain', name: 'Mountains', color: '#d8a24a', ready: true, track: true, rules: ['Point-to-point climb from the sea to the summit', 'Narrow gravel road on a cliff edge: timber rails on the drop side', 'Six checkpoints, medal times for the summit', 'Go over the edge and you restart at the last checkpoint'], desc: 'Cliff road from the sea to the summit',
+    long: 'A narrow gravel road cut into the sea cliffs, climbing north to the summit. Big drops, no room for mistakes. SUVs and the Raider shine here.',
+    icon: svg('<path d="M4 40 L18 14 L26 26 L32 18 L44 40 Z"/><path d="M4 44 h40" stroke-width="2"/><path d="M14 34 q6 -4 10 0 t10 -2" stroke-width="2"/>') },
   { id: 'offroad', name: 'Offroad Track', color: '#c9a35a', ready: true, track: true, rules: ['Two laps of a hilly dirt loop with jumps', 'Hit the checkpoints in order', 'Less grip, more bounce: the Raider loves it', 'Leave the course and you are put back on track'], desc: 'Dirt, jumps and hill climbs',
     long: 'A rough trail up through the hills behind the city: loose dirt, jumps and steep climbs. Bring the Raider.',
     icon: svg('<path d="M4 38 L16 20 L24 30 L31 18 L44 38 Z"/><circle cx="31" cy="11" r="3"/>') },
@@ -104,7 +107,7 @@ export class Menus {
     // Main line-up, in the order the player sees it.
     const MAIN = [
       { mode: 'highway', name: 'Highway', desc: 'Endless motorway, traffic, near misses' },
-      { mode: 'offroad', name: 'Mountains', desc: 'Dirt trails, cliffs and jumps', color: '#d8a24a' },
+      { mode: 'mountain', name: 'Mountains', desc: 'Cliff road from the sea to the summit' },
       { mode: 'drag', name: 'Drag Race', desc: 'Race real players, 1 vs 1', color: '#ff3b5c', online: true },
       { mode: 'mission', name: 'Missions', desc: 'Parking, deliveries, taxi, sprints' },
       { mode: 'city', name: 'City Drive', desc: 'Free roam the whole city', color: '#3fe0b0' },
@@ -125,7 +128,7 @@ export class Menus {
         <span class="dcard-go">PLAY</span>
       </button>`;
     }).join('');
-    const extras = ['drift', 'speed', 'parking'].map((id) => {
+    const extras = ['offroad', 'drift', 'speed', 'parking'].map((id) => {
       const m = byId(id);
       return `<button class="chip" data-mode="${id}" style="--mc:${m.color}">${m.icon}<span>${esc(m.name)}</span></button>`;
     }).join('');
@@ -155,7 +158,7 @@ export class Menus {
       if (id === 'city') return g.beginDrive();
       if (id === 'drag') return this.comingSoon({ id: 'drag', name: 'Drag Race', color: '#ff3b5c', icon: dragIcon, long: 'Online 1 vs 1 drag races: pick a name, find a player, race. Coming in the online update.' });
       const m = byId(id);
-      if (m.track) this.modeLobby(id === 'offroad' ? { ...m, name: 'Mountains' } : m);
+      if (m.track) this.modeLobby(m);
       else if (m.ready) g.startMode(m.id);
       else this.comingSoon(m);
     };
@@ -175,6 +178,7 @@ export class Menus {
     const density = g.save.settings.trafficDensity ?? 50;
     const recLine = {
       highway: rec.dist ? `Best run: ${(rec.dist / 1000).toFixed(2)} km \u2022 $${(rec.cash || 0).toLocaleString('en-US')}` : 'No runs yet',
+      mountain: rec.time ? `Best climb: ${fmtT(rec.time)}` : 'No summits yet',
       offroad: rec.time ? `Best time: ${fmtT(rec.time)}` : 'No finishes yet',
       drift: rec.score ? `Best score: ${Math.round(rec.score).toLocaleString('en-US')}` : 'No sessions yet',
       speed: rec.top ? `Best: ${rec.top} km/h${rec.t100 ? ` \u2022 0-100 in ${rec.t100.toFixed(2)} s` : ''}` : 'No runs yet',

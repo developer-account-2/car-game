@@ -3,9 +3,11 @@ import { SpeedTestMode } from './speedtest.js';
 import { DriftMode } from './drift.js';
 import { OffroadMode } from './offroad.js';
 import { HighwayMode } from './highway.js';
+import { MountainMode } from './mountain.js';
 
 export const TRACK_MODES = {
   highway: HighwayMode,
+  mountain: MountainMode,
   offroad: OffroadMode,
   drift: DriftMode,
   speed: SpeedTestMode,
