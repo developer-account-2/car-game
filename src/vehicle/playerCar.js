@@ -239,7 +239,7 @@ export class PlayerCar {
       const hl = m.mats.headlight;
       if (p.gear < 0) { tl.emissive.setRGB(1, 0.92, 0.9); tl.emissiveIntensity = 2.2; }
       else { tl.emissive.setRGB(1, 0.08, 0.04); tl.emissiveIntensity = braking ? 3.2 : on ? 1.2 : 0.12; }
-      hl.emissiveIntensity = on ? 3.0 : 0;
+      hl.emissiveIntensity = on ? 3.0 : 0.35; // LED daytime running lights
     } else {
       const tail = m.mats.taillight.color;
       if (braking) tail.setRGB(2.4, 0.15, 0.1);

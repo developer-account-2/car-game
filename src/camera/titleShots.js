@@ -38,7 +38,7 @@ export class TitleShots {
   update(dt) {
     this.t -= dt;
     let cut = false;
-    if (this.t <= 0) {
+    if (this.t <= 0 || this.i < 0) {
       this.i = (this.i + 1) % SHOTS.length;
       const s = SHOTS[this.i];
       this.t = s.dur;

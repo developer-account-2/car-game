@@ -40,7 +40,6 @@ import { Hud } from './ui/hud.js';
 import { TouchControls } from './ui/touch.js';
 import { Menus } from './ui/menus.js';
 import { assets } from './assets/assets.js';
-import { loadVehicleLibrary } from './vehicle/vehicleLibrary.js';
 import { HdriSky } from './world/skyHdri.js';
 import { Post } from './core/post.js';
 
@@ -108,7 +107,7 @@ class Game {
     const steps = [
       ['Loading art assets', async () => {
         await assets.init(this.renderer, { textureTier: this.quality.textureTier || '1k' });
-        await loadVehicleLibrary(assets, CARS, TRAFFIC_TYPES);
+        // Cars are sculpted in code (vehicle/sculpt.js): no car models to load.
       }],
       ...this.world.steps(),
       ['Waking the city', async () => {
@@ -1074,7 +1073,7 @@ class Game {
       const cap = this.perf.frameCap();
       if (cap && now - last < 1000 / cap - 4) return;
       // Up to 75 ms per frame stays real-time (no slow motion below 20 fps).
-      const dt = Math.min((now - last) / 1000, 0.075);
+      const dt = Math.max(0, Math.min((now - last) / 1000, 0.075));
       last = now;
       try {
         this.frame(dt);

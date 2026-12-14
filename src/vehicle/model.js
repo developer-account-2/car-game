@@ -5,6 +5,7 @@
 import { vehicleLibrary } from './vehicleLibrary.js';
 import { vehicleMaterials, buildVehicleRig, vehicleTrafficGeometry } from './carAsset.js';
 import * as THREE from 'three';
+import { sculptCar, wheelParts } from './sculpt.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Profile parameters per body style, as fractions of length (f: -0.5 rear .. 0.5 front)
@@ -299,46 +300,78 @@ export function carMaterials(envMap) {
  * Detailed player car as a THREE.Group with handles for animation.
  */
 export function buildPlayerCar(spec, color, envMap, opts = {}) {
-  const prep = vehicleLibrary.player.get(spec.id);
-  if (prep) return buildAssetPlayerCar(prep, spec, color, envMap, opts);
-  const zOffset = (spec.b - spec.a) / 2;
-  const parts = buildCarParts(spec.body, spec.dims, { zOffset, electric: spec.electric });
-  const mats = carMaterials(envMap);
-  mats.paint.color.setHex(color);
+  return buildSculptedPlayerCar(spec, color, envMap, opts);
+}
+
+/** PBR materials for sculpted cars (clear-coat paint on every car). */
+export function sculptMaterials(envMap, color, { clearcoat = true } = {}) {
+  const Paint = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const paint = new Paint({ color, metalness: 0.55, roughness: 0.32, envMap, envMapIntensity: 1.35 });
+  if (clearcoat) {
+    paint.clearcoat = 1;
+    paint.clearcoatRoughness = 0.05;
+  }
+  return {
+    paint,
+    glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, metalness: 0.2, roughness: 0.03, envMap, envMapIntensity: 2.0, transparent: true, opacity: 0.88 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0x121316, metalness: 0.25, roughness: 0.6, envMap, envMapIntensity: 0.6 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xe6e8ec, metalness: 1, roughness: 0.12, envMap, envMapIntensity: 1.6 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x18191b, metalness: 0, roughness: 0.92, envMap, envMapIntensity: 0.25 }),
+    rim: new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 0.95, roughness: 0.22, envMap, envMapIntensity: 1.4 }),
+    disc: new THREE.MeshStandardMaterial({ color: 0x6a6c70, metalness: 0.9, roughness: 0.45, envMap }),
+    caliper: new THREE.MeshStandardMaterial({ color: 0xd8261c, metalness: 0.3, roughness: 0.35, envMap }),
+    headlight: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 0.9, metalness: 0.1, roughness: 0.05, envMap }),
+    taillight: new THREE.MeshStandardMaterial({ color: 0x5a0606, emissive: 0xff2010, emissiveIntensity: 0.15, metalness: 0.2, roughness: 0.15, envMap }),
+    amber: new THREE.MeshStandardMaterial({ color: 0xc87a10, emissive: 0xff9a20, emissiveIntensity: 0.2, metalness: 0.2, roughness: 0.2, envMap }),
+  };
+}
+
+function buildSculptedPlayerCar(spec, color, envMap, opts = {}) {
+  const parts = sculptCar(spec.body, spec.dims, { a: spec.a, b: spec.b, lod: 0 });
+  const mats = sculptMaterials(envMap, color);
+  const st = parts.style;
+  if (st.caliper) mats.caliper.color.setHex(st.caliper);
+  if (st.rim === 'beadlock' || st.rim === 'steel') mats.rim.color.setHex(0x2a2c30);
+  if (spec.premium) {
+    mats.paint.metalness = 0.68;
+    mats.paint.roughness = 0.24;
+  }
   const root = new THREE.Group();
   const body = new THREE.Group(); // pitches/rolls on suspension
   root.add(body);
-  for (const k of ['paint', 'glass', 'trim', 'chrome', 'headlight', 'taillight']) {
+  for (const k of ['paint', 'glass', 'trim', 'chrome', 'headlight', 'taillight', 'amber', 'rubber']) {
     if (!parts[k]) continue;
     const m = new THREE.Mesh(parts[k], mats[k]);
-    m.castShadow = k === 'paint' || k === 'glass';
+    m.castShadow = k === 'paint' || k === 'trim';
+    m.receiveShadow = k === 'paint';
     body.add(m);
   }
-  const wg = wheelGeometry(spec.dims.wheelR, 0.24, true);
   const wheels = [];
+  const geo = { 1: wheelParts(spec.dims.wheelR, parts.tyreW, { rim: st.rim, lugs: st.lugs, side: 1 }), '-1': wheelParts(spec.dims.wheelR, parts.tyreW, { rim: st.rim, lugs: st.lugs, side: -1 }) };
   for (const w of parts.wheels) {
     const pivot = new THREE.Group(); // steering
     pivot.position.set(w.x, w.y, w.z);
     const spin = new THREE.Group(); // rolling
     pivot.add(spin);
-    spin.add(new THREE.Mesh(wg.tire, mats.tire));
-    spin.add(new THREE.Mesh(wg.rim, mats.rim));
-    spin.add(new THREE.Mesh(wg.spokes, mats.rim));
+    const g = geo[w.side];
+    const tire = new THREE.Mesh(g.tire, mats.rubber);
+    tire.castShadow = true;
+    spin.add(tire, new THREE.Mesh(g.rim, mats.rim));
+    if (g.disc) spin.add(new THREE.Mesh(g.disc, mats.disc));
+    // The caliper does not turn with the wheel.
+    if (g.caliper) pivot.add(new THREE.Mesh(g.caliper, mats.caliper));
     root.add(pivot);
     wheels.push({ pivot, spin, front: w.front, baseY: w.y, side: w.side });
   }
-  // Interior (only shown in the cockpit camera).
-  const interior = buildInterior(parts.cabin, spec);
+  const interior = buildInterior(parts.cabin, spec, { paint: mats.paint });
   interior.group.visible = false;
   body.add(interior.group);
-
-  // Blob contact shadow (works even when shadow maps are off).
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(spec.dims.width * 1.25, spec.dims.length * 1.15), blobMaterial());
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(spec.dims.width * 1.25, spec.dims.length * 1.12), blobMaterial());
   blob.rotation.x = -Math.PI / 2;
-  blob.position.set(0, 0.03, zOffset);
+  blob.position.set(0, 0.03, (parts.noseZ + parts.tailZ) / 2);
   blob.renderOrder = 1;
   root.add(blob);
-  return { root, body, wheels, mats, parts, zOffset, interior };
+  return { root, body, wheels, mats, parts, zOffset: 0, interior, asset: true };
 }
 
 /** Player car from a prepared CC0 model (see carAsset.js). */
@@ -562,14 +595,9 @@ export function blobMaterial() {
  * instance), glass dark, tyres black, lights coloured. Wheels baked in.
  */
 export function buildTrafficGeometry(body, dims, near = false) {
-  if (near) {
-    const np = vehicleLibrary.trafficNear.get(body);
-    return np ? { geometry: vehicleTrafficGeometry(np, { keepPaint: body === 'police' }), parts: null, asset: true } : { geometry: null, asset: false };
-  }
-  const prep = vehicleLibrary.traffic.get(body);
-  if (prep) return { geometry: vehicleTrafficGeometry(prep, { keepPaint: body === 'police' }), parts: null, asset: true };
-  const parts = buildCarParts(body === 'police' ? 'sedan' : body, dims, { zOffset: 0, lod: 1 });
-  const col = (g, hex) => {
+  const parts = sculptCar(body, dims, { lod: near ? 0 : 1 });
+  const col = (g, hex, lamp = 0) => {
+    if (!g) return null;
     const c = new THREE.Color(hex);
     const n = g.attributes.position.count;
     const arr = new Float32Array(n * 3);
@@ -579,17 +607,21 @@ export function buildTrafficGeometry(body, dims, near = false) {
       arr[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    g.setAttribute('aLamp', new THREE.BufferAttribute(new Float32Array(n).fill(lamp), 1));
     return g;
   };
-  const list = [col(parts.paint, 0xffffff), col(parts.glass, 0x10161e), col(parts.trim, 0x1a1c20)];
-  if (parts.chrome) list.push(col(parts.chrome, 0x9a9a9a));
-  list.push(col(parts.headlight, 0xf0eee0), col(parts.taillight, 0x8a1010));
-  const wg = wheelGeometry(dims.wheelR, 0.22, false, 8);
+  const police = body === 'police';
+  const list = [
+    col(parts.paint, police ? 0xf2f2f2 : 0xffffff), col(parts.glass, 0x0c1218), col(parts.trim, 0x16171a),
+    col(parts.chrome, 0xb9bcc2), col(parts.headlight, 0xf0eee6, 1), col(parts.taillight, 0x8a1010, 2),
+    col(parts.amber, 0xd08418), col(parts.rubber, 0x18191b),
+  ].filter(Boolean);
   for (const w of parts.wheels) {
-    list.push(col(wg.tire.clone().translate(w.x, w.y, w.z), 0x141414));
-    list.push(col(wg.rim.clone().translate(w.x, w.y, w.z), 0x8a8d92));
+    const wg = wheelParts(dims.wheelR, parts.tyreW, { lod: 1, rim: parts.style.rim, side: w.side });
+    list.push(col(wg.tire.translate(w.x, w.y, w.z), 0x161616));
+    list.push(col(wg.rim.translate(w.x, w.y, w.z), parts.style.rim === 'steel' ? 0x55585e : 0xa8abb0));
   }
   const g = mergeGeometries(list, false);
   g.computeBoundingSphere();
-  return { geometry: g, parts };
+  return { geometry: g, parts, asset: true };
 }
