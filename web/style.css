@@ -276,13 +276,13 @@ input[type=range] { width: 160px; accent-color: var(--accent); }
 .coach .tip::after { content: ''; position: absolute; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
 .coach .t-wheel { left: calc(40px + var(--safe-l)); bottom: 196px; }
 .coach .t-wheel::after { left: 60px; bottom: -5px; }
-.coach .t-gas { right: calc(14px + var(--safe-r)); bottom: 176px; }
+.coach .t-gas { right: calc(14px + var(--safe-r)); bottom: 282px; }
 .coach .t-gas::after { right: 30px; bottom: -5px; }
-.coach .t-brake { right: calc(110px + var(--safe-r)); bottom: 178px; }
+.coach .t-brake { right: calc(110px + var(--safe-r)); bottom: 120px; }
 .coach .t-brake::after { left: 40px; bottom: -5px; }
 .coach .keys { left: 50%; top: 24%; transform: translateX(-50%); max-width: 420px; text-align: center; line-height: 1.6; }
 .coach .keys::after { display: none; }
-@media (max-height: 420px) { .coach .t-wheel { bottom: 166px; } .coach .t-gas { bottom: 150px; } .coach .t-brake { bottom: 158px; } }
+@media (max-height: 420px) { .coach .t-wheel { bottom: 166px; } .coach .t-gas { bottom: 222px; } .coach .t-brake { bottom: 104px; } }
 
 /* Photo mode */
 .screen.photo { align-items: flex-end; justify-content: center; padding-bottom: 18px; touch-action: none; }
@@ -344,3 +344,127 @@ input[type=range] { width: 160px; accent-color: var(--accent); }
   .lobby-rules { font-size: 11.5px; margin: 4px 0 6px; }
   .mode-panel { padding: 8px 12px; }
 }
+
+/* =====================================================================
+   RACE THEME (v2): motorsport look. Russo One for display and numbers,
+   Rajdhani for UI text; carbon panels with cut corners, slanted buttons,
+   a hot red-orange accent with electric yellow highlights.
+   Fonts: SIL Open Font License (web/fonts/OFL-*.txt).
+   ===================================================================== */
+@font-face { font-family: 'Russo One'; src: url('fonts/russo-one-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Rajdhani'; src: url('fonts/rajdhani-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Rajdhani'; src: url('fonts/rajdhani-latin-600-normal.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Rajdhani'; src: url('fonts/rajdhani-latin-700-normal.woff2') format('woff2'); font-weight: 700 900; font-display: swap; }
+:root {
+  --font: 'Rajdhani', 'Segoe UI', Roboto, Arial, sans-serif;
+  --display: 'Russo One', 'Rajdhani', Impact, sans-serif;
+  --accent: #ff4d1f;
+  --accent-2: #ffcc1f;
+  --hot: linear-gradient(100deg, #ff2a1f 0%, #ff6a1f 55%, #ffb21f 100%);
+  --panel: rgba(10, 11, 14, 0.84);
+  --panel-strong: rgba(8, 9, 12, 0.94);
+  --line: rgba(255, 255, 255, 0.1);
+  --carbon: repeating-linear-gradient(45deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgba(0,0,0,0.25) 0 2px, transparent 2px 6px);
+  --cut: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+body { font-weight: 600; letter-spacing: 0.02em; }
+.logo, h2, .name, .big, .pay, .speedo .num, .cash, .price, .mp-score, .mp-big, .climb-timer, .toast, .drift, .result .big { font-family: var(--display); font-weight: 400; letter-spacing: 0.02em; }
+.kicker { font-weight: 700; letter-spacing: 0.24em; color: rgba(255,255,255,0.55); }
+.glass { background: var(--carbon), var(--panel); border: 1px solid var(--line); border-radius: 0; clip-path: var(--cut); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+.panel { position: relative; border-top: 3px solid var(--accent) !important; }
+.panel h2 { font-size: 26px; text-transform: uppercase; }
+
+/* Buttons: slanted, with an un-slanted label. */
+.btn { font: 700 15px var(--font); letter-spacing: 0.14em; border-radius: 0; transform: skewX(-12deg); background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); padding: 11px 22px; }
+.btn > * , .btn { }
+.btn:active { transform: skewX(-12deg) scale(0.95); }
+.btn:hover { background: rgba(255,255,255,0.14); }
+.btn.primary { background: var(--hot); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.35); box-shadow: 0 6px 22px rgba(255, 70, 20, 0.35); }
+.btn.small { padding: 7px 14px; font-size: 13px; }
+.seg .btn.sel { background: var(--hot); border-color: transparent; color: #fff; }
+input[type=range] { accent-color: var(--accent); }
+.set-row { font-size: 16px; }
+.bar .t { height: 5px; border-radius: 0; transform: skewX(-20deg); }
+.bar .t i { background: var(--hot); }
+
+/* ---------------- dashboard v2 ---------------- */
+.title-screen { background: linear-gradient(180deg, rgba(5,6,9,0.55) 0%, rgba(5,6,9,0.05) 26%, rgba(5,6,9,0.1) 55%, rgba(5,6,9,0.88) 100%); }
+.dash2 { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px calc(20px + var(--safe-r)) 14px calc(20px + var(--safe-l)); }
+.d2-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.d2-logo { display: flex; flex-direction: column; line-height: 0.9; filter: drop-shadow(0 4px 18px rgba(0,0,0,0.6)); }
+.d2-logo b { font: 400 clamp(30px, 5.2vw, 54px) var(--display); letter-spacing: 0.04em; font-style: italic; color: #fff; }
+.d2-logo span { font: 400 clamp(30px, 5.2vw, 54px) var(--display); letter-spacing: 0.04em; font-style: italic; background: var(--hot); -webkit-background-clip: text; background-clip: text; color: transparent; margin-left: 0.9em; margin-top: -0.12em; }
+.d2-logo i { font-style: normal; font-size: 10px; letter-spacing: 0.4em; color: rgba(255,255,255,0.6); margin-top: 6px; }
+.d2-right { display: flex; align-items: stretch; gap: 8px; }
+.d2-k { display: block; font-size: 9.5px; letter-spacing: 0.3em; color: rgba(255,255,255,0.5); font-weight: 700; }
+.d2-car, .d2-cash, .d2-gear { background: var(--carbon), var(--panel); border: 1px solid var(--line); color: var(--ink); font: inherit; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); padding: 7px 22px; text-align: left; cursor: pointer; }
+.d2-car b { display: block; font: 400 17px var(--display); letter-spacing: 0.03em; }
+.d2-car small { font-size: 11px; color: rgba(255,255,255,0.6); letter-spacing: 0.12em; }
+.d2-car { border-left: 3px solid var(--accent); }
+.d2-cash b { display: block; font: 400 20px var(--display); color: #7dffa8; margin-top: 3px; }
+.d2-gear { width: 54px; padding: 0; display: grid; place-items: center; color: #fff; }
+.d2-gear svg { width: 24px; height: 24px; }
+.d2-cards { display: flex; gap: 10px; align-items: stretch; justify-content: center; height: min(54vh, 300px); margin: 0 6px; }
+.dcard { position: relative; flex: 1 1 0; max-width: 210px; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 14px 14px 12px 20px; border: none; cursor: pointer; text-align: left; color: #fff; font: inherit; overflow: hidden;
+  transform: skewX(-8deg); background: linear-gradient(180deg, rgba(14,15,20,0.35) 0%, rgba(10,11,15,0.88) 62%), var(--carbon), color-mix(in srgb, var(--mc) 22%, #0b0c10);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 12px 30px rgba(0,0,0,0.5); transition: transform 0.18s cubic-bezier(.2,.9,.3,1.3), box-shadow 0.2s; animation: dcIn 0.5s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: calc(var(--i) * 60ms); }
+@keyframes dcIn { from { opacity: 0; transform: skewX(-8deg) translateY(30px); } }
+.dcard > * { transform: skewX(8deg); }
+.dcard::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--mc); box-shadow: 0 0 18px var(--mc); }
+.dcard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, transparent 40%, rgba(255,255,255,0.12) 50%, transparent 60%); transform: translateX(-120%); transition: transform 0.6s ease; }
+.dcard:hover::after { transform: translateX(120%); }
+.dcard:hover, .dcard:focus-visible { transform: skewX(-8deg) translateY(-6px); box-shadow: inset 0 0 0 2px var(--mc), 0 16px 40px rgba(0,0,0,0.6), 0 0 30px color-mix(in srgb, var(--mc) 35%, transparent); }
+.dcard:active { transform: skewX(-8deg) scale(0.96); }
+.dcard-num { position: absolute; top: 6px; right: 12px; font: 400 44px var(--display); color: rgba(255,255,255,0.08); line-height: 1; }
+.dcard-icon { width: 56px; height: 56px; color: var(--mc); margin-bottom: auto; margin-top: 6px; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--mc) 60%, transparent)); }
+.dcard-icon svg { width: 100%; height: 100%; }
+.dcard-name { font: 400 clamp(16px, 2.2vw, 22px) var(--display); letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.05; }
+.dcard-desc { font-size: 12.5px; line-height: 1.25; color: rgba(255,255,255,0.66); font-weight: 600; min-height: 2.5em; }
+.dcard-go { align-self: flex-start; margin-top: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.3em; padding: 4px 12px 3px; background: var(--mc); color: #0b0c10; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.dcard-live { position: absolute; top: 12px; left: 18px; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.22em; color: #fff; background: rgba(255, 40, 70, 0.22); border: 1px solid rgba(255, 60, 90, 0.6); padding: 3px 8px; }
+.dcard-live i { width: 7px; height: 7px; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 8px #ff3b5c; animation: live 1.2s ease infinite; }
+@keyframes live { 50% { opacity: 0.25; } }
+.d2-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn.skew { font: 400 18px var(--display); letter-spacing: 0.12em; padding: 12px 34px; }
+.d2-extras { display: flex; align-items: center; gap: 8px; }
+.d2-extras .d2-k { margin-right: 4px; }
+.chip { display: flex; align-items: center; gap: 6px; padding: 7px 14px 7px 10px; font: 700 13px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: #fff; cursor: pointer; border: 1px solid color-mix(in srgb, var(--mc) 45%, transparent); background: color-mix(in srgb, var(--mc) 14%, rgba(10,11,14,0.8)); transform: skewX(-12deg); }
+.chip > * { transform: skewX(12deg); }
+.chip svg { width: 20px; height: 20px; color: var(--mc); }
+.chip:active { transform: skewX(-12deg) scale(0.94); }
+@media (max-height: 430px) {
+  .dash2 { padding-top: 8px; padding-bottom: 8px; }
+  .d2-cards { height: 56vh; }
+  .dcard { padding: 10px 10px 10px 16px; }
+  .dcard-icon { width: 40px; height: 40px; }
+  .dcard-desc { font-size: 11px; }
+  .dcard-num { font-size: 32px; }
+  .d2-logo i { display: none; }
+}
+@media (max-width: 700px) {
+  .dcard-desc { display: none; }
+  .d2-extras .d2-k { display: none; }
+}
+
+/* ---------------- HUD v2 ---------------- */
+.cash { color: #7dffa8; font-size: 24px; }
+.speedo .num { font-size: 48px; letter-spacing: 0; }
+.speedo .unit { font-weight: 700; letter-spacing: 0.4em; }
+.speedo .gear { font: 400 14px var(--display); border-radius: 0; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: rgba(10,11,14,0.75); padding: 2px 12px; }
+.speedo .gear.rev { background: #d2201a; }
+.icon-btn { border-radius: 0; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); width: 50px; background: rgba(10,11,14,0.7); }
+#minimap { border: 3px solid rgba(255,255,255,0.85); box-shadow: 0 0 0 2px rgba(0,0,0,0.5), 0 8px 26px rgba(0,0,0,0.5); }
+.street { font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+.mode-panel { border-left: 3px solid var(--accent); }
+.toast { font-size: 22px; font-style: italic; }
+.banner { font-family: var(--display); font-weight: 400; font-style: italic; }
+.pedal { border-radius: 10px; font-weight: 800; letter-spacing: 0.24em; }
+.cbtn { font-weight: 800; }
+
+/* Garage v2 */
+.garage { background: linear-gradient(90deg, rgba(5,6,9,0.9) 0%, rgba(5,6,9,0.25) 42%, rgba(5,6,9,0) 60%), linear-gradient(0deg, rgba(5,6,9,0.7), transparent 30%); }
+.garage .info { border-left: 4px solid var(--accent); }
+.garage .name { font-size: 34px; text-transform: uppercase; font-style: italic; }
+.swatch { border-radius: 0; transform: skewX(-12deg); width: 34px; height: 26px; }
+.swatch.sel { box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(255,255,255,0.5); }
+.price { font-size: 24px; }

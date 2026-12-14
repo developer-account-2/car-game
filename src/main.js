@@ -722,7 +722,7 @@ class Game {
     el.className = 'coach';
     el.innerHTML = this.isTouch
       ? `<div class="tip t-wheel">Drag the wheel to steer</div>
-         <div class="tip t-gas">Hold GAS to go</div>
+         <div class="tip t-gas">Touch GAS to roll, slide up for more power</div>
          <div class="tip t-brake">BRAKE • hold when stopped to reverse</div>`
       : `<div class="tip keys">W / ↑ accelerate • S / ↓ brake &amp; reverse<br>A D / ← → steer • Space handbrake<br>C camera • M map • J jobs • Esc pause</div>`;
     document.getElementById('ui').appendChild(el);

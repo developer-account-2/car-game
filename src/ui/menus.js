@@ -98,43 +98,69 @@ export class Menus {
   // ---------------- title / dashboard ----------------
   title() {
     const g = this.game;
-    const hasSave = g.save.stats.distance > 50;
     const car = CARS.find((c) => c.id === g.save.car) || CARS[0];
     const r = ratings(car);
-    const cards = GAME_MODES.map((m) => `
-      <button class="mode-card ${m.ready ? 'ready' : 'soon'}" data-mode="${m.id}" style="--mc:${m.color}">
-        <span class="mode-icon">${m.icon}</span>
-        <span class="mode-text"><b>${esc(m.name)}</b><small>${esc(m.desc)}</small></span>
-        ${m.ready ? '' : '<span class="mode-badge">Coming soon</span>'}
-      </button>`).join('');
+    const byId = (id) => GAME_MODES.find((m) => m.id === id);
+    // Main line-up, in the order the player sees it.
+    const MAIN = [
+      { mode: 'highway', name: 'Highway', desc: 'Endless motorway, traffic, near misses' },
+      { mode: 'offroad', name: 'Mountains', desc: 'Dirt trails, cliffs and jumps', color: '#d8a24a' },
+      { mode: 'drag', name: 'Drag Race', desc: 'Race real players, 1 vs 1', color: '#ff3b5c', online: true },
+      { mode: 'mission', name: 'Missions', desc: 'Parking, deliveries, taxi, sprints' },
+      { mode: 'city', name: 'City Drive', desc: 'Free roam the whole city', color: '#3fe0b0' },
+    ];
+    const cityIcon = svg('<path d="M6 42 V22 h10 V42"/><path d="M16 42 V10 h12 V42"/><path d="M28 42 V18 h12 V42"/><path d="M20 16 h4 M20 22 h4 M20 28 h4 M32 24 h4 M32 30 h4"/>');
+    const dragIcon = svg('<path d="M6 30 h8 l4 -8 h14 l6 8 h4 v6 H6 Z"/><circle cx="14" cy="37" r="3.5"/><circle cx="34" cy="37" r="3.5"/><path d="M4 16 h10 M8 22 h6 M2 10 h14" stroke-width="2"/>');
+    const cards = MAIN.map((c, i) => {
+      const m = byId(c.mode) || {};
+      const color = c.color || m.color;
+      const icon = c.mode === 'city' ? cityIcon : c.mode === 'drag' ? dragIcon : m.icon;
+      return `
+      <button class="dcard" data-main="${c.mode}" style="--mc:${color}; --i:${i}">
+        <span class="dcard-num">0${i + 1}</span>
+        ${c.online ? '<span class="dcard-live"><i></i>ONLINE</span>' : ''}
+        <span class="dcard-icon">${icon}</span>
+        <span class="dcard-name">${esc(c.name)}</span>
+        <span class="dcard-desc">${esc(c.desc)}</span>
+        <span class="dcard-go">PLAY</span>
+      </button>`;
+    }).join('');
+    const extras = ['drift', 'speed', 'parking'].map((id) => {
+      const m = byId(id);
+      return `<button class="chip" data-mode="${id}" style="--mc:${m.color}">${m.icon}<span>${esc(m.name)}</span></button>`;
+    }).join('');
     const scr = this.mount('title', `
-      <div class="dash">
-        <div class="dash-head">
-          <div class="logo">SOLACE<span>BAY</span></div>
-          <div class="dash-car glass" data-a="garage">
-            <span class="kicker">Your car</span>
-            <b>${esc(car.name)}</b>
-            <small>${esc(car.class)} \u2022 ~${r.topSpeedKmh} km/h</small>
-            <span class="dash-cash">$${g.save.cash.toLocaleString('en-US')}</span>
+      <div class="dash2">
+        <header class="d2-top">
+          <div class="d2-logo"><b>SOLACE</b><span>BAY</span><i>STREET • HIGHWAY • MOUNTAIN</i></div>
+          <div class="d2-right">
+            <button class="d2-car" data-a="garage">
+              <span class="d2-k">YOUR CAR</span>
+              <b>${esc(car.name)}</b>
+              <small>${esc(car.class)} • ${r.topSpeedKmh} KM/H</small>
+            </button>
+            <div class="d2-cash"><span class="d2-k">CASH</span><b>$${g.save.cash.toLocaleString('en-US')}</b></div>
+            <button class="d2-gear" data-a="settings" aria-label="Settings">${svg('<circle cx="24" cy="24" r="6"/><path d="M24 4 v6 M24 38 v6 M4 24 h6 M38 24 h6 M10 10 l4 4 M34 34 l4 4 M10 38 l4 -4 M34 14 l4 -4"/>')}</button>
           </div>
-        </div>
-        <div class="mode-grid">${cards}</div>
-        <div class="dash-row">
-          <button class="btn primary" data-a="drive">${hasSave ? 'Continue free roam' : 'Free roam'}</button>
-          <button class="btn" data-a="garage">Garage</button>
-          <button class="btn" data-a="settings">Settings</button>
-        </div>
-        <div class="tap-hint">${g.isTouch ? 'Wheel to steer \u2022 pedals to drive \u2022 NITRO to boost' : 'WASD / arrows to drive \u2022 Shift nitro \u2022 Space handbrake \u2022 C camera \u2022 M map \u2022 Esc pause'}</div>
+        </header>
+        <div class="d2-cards">${cards}</div>
+        <footer class="d2-bottom">
+          <button class="btn primary skew" data-a="garage"><span>GARAGE</span></button>
+          <div class="d2-extras"><span class="d2-k">ARCADE</span>${extras}</div>
+        </footer>
       </div>`, 'title-screen');
-    this.on(scr, '[data-a=drive]', () => g.beginDrive());
     this.on(scr, '[data-a=garage]', () => g.openGarage('title'));
     this.on(scr, '[data-a=settings]', () => this.settings('title'));
-    this.on(scr, '[data-mode]', (el) => {
-      const m = GAME_MODES.find((x) => x.id === el.dataset.mode);
-      if (m.track) this.modeLobby(m);
+    const play = (id) => {
+      if (id === 'city') return g.beginDrive();
+      if (id === 'drag') return this.comingSoon({ id: 'drag', name: 'Drag Race', color: '#ff3b5c', icon: dragIcon, long: 'Online 1 vs 1 drag races: pick a name, find a player, race. Coming in the online update.' });
+      const m = byId(id);
+      if (m.track) this.modeLobby(id === 'offroad' ? { ...m, name: 'Mountains' } : m);
       else if (m.ready) g.startMode(m.id);
       else this.comingSoon(m);
-    });
+    };
+    this.on(scr, '[data-main]', (el) => play(el.dataset.main));
+    this.on(scr, '[data-mode]', (el) => play(el.dataset.mode));
   }
 
   // ---------------- track modes: loading, lobby, results ----------------
