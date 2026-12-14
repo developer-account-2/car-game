@@ -4,7 +4,7 @@
 //
 // Coordinates: x = east, z = south (three.js convention, y up). Metres.
 
-export const XS = [-750, -600, -460, -330, -210, -90, 30, 150, 270, 400, 540, 690];
+export const XS = [-750, -600, -460, -330, -210, -90, 30, 150, 270, 400, 540, 690, 830, 980, 1130];
 export const ZS = [-640, -500, -370, -250, -140, -30, 80, 190, 300];
 export const COAST_Z = 300; // Coast Boulevard centreline
 export const SHORE_Z = 380; // waterline south of the beach
@@ -15,12 +15,14 @@ export const CURB_H = 0.15;
 const NS_NAMES = [
   'Harbor Road', 'Dockside Way', 'Foundry Street', 'Cedar Street', 'Mission Street', 'Bridge Street',
   'Meridian Avenue', 'Lantern Street', 'Olive Street', 'Vista Street', 'Sunrise Street', 'Eastgate Avenue',
+  'Juniper Street', 'Lighthouse Road', 'Marina Avenue',
 ];
 const EW_NAMES = [
   'Ridge Parkway', 'Hillcrest Road', 'Park Lane', 'Union Street', 'Central Boulevard',
   'Market Street', 'Bay Street', 'Sandpiper Street', 'Coast Boulevard',
 ];
-const AVENUE_X = new Set([0, 6, 11]);
+const AVENUE_X = new Set([0, 6, 11, 14]);
+const LAST_X = XS.length - 1;
 const AVENUE_Z = new Set([0, 4, 8]);
 
 // Grid nodes removed to make room for large landmark blocks.
@@ -49,13 +51,15 @@ export const DISTRICTS = {
 
 export function districtAt(x, z) {
   if (z > ZS[8] + 6) return x < XS[3] ? 'harbor' : 'beach';
-  if (x < XS[0] - 6 || x > XS[11] + 6 || z < ZS[0] - 6) return 'outskirts';
+  if (x < XS[0] - 6 || x > XS[LAST_X] + 6 || z < ZS[0] - 6) return 'outskirts';
   if (x >= XS[7] && x <= XS[9] && z >= ZS[1] && z <= ZS[3]) return 'park';
   if (x <= XS[2] && z >= ZS[5]) return 'harbor';
   if (x <= XS[2]) return 'industrial';
   if (z >= ZS[7]) return 'strip';
   if (x >= XS[4] && x <= XS[8] && z >= ZS[3] && z <= ZS[6]) return 'downtown';
   if (z <= ZS[2]) return 'hillcrest';
+  // Marina Heights (east extension): a second high-rise cluster.
+  if (x >= XS[12] && x <= XS[14] && z >= ZS[3] && z <= ZS[6]) return 'downtown';
   if (x >= XS[9]) return 'eastside';
   return 'midtown';
 }
@@ -138,7 +142,9 @@ export function buildLayout() {
       // Meridian Plaza: an open civic square in the heart of downtown.
       if (i === 5 && j === 4) kind = 'plaza';
       // Surface car parks (precision-parking jobs happen here).
-      if ((i === 3 && j === 5) || (i === 6 && j === 6) || (i === 9 && j === 4)) kind = 'parking';
+      if ((i === 3 && j === 5) || (i === 6 && j === 6) || (i === 9 && j === 4) || (i === 12 && j === 6)) kind = 'parking';
+      // Marina Square: a second civic plaza in the east.
+      if (i === 12 && j === 4) kind = 'plaza';
       blocks.push({ id: blocks.length, i, j, x0, x1, z0, z1, district, kind });
     }
   }

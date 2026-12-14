@@ -92,7 +92,7 @@ export function buildCityPlan(layout, seed) {
   // Sunset Beach: umbrella clusters and lifeguard towers on the sand.
   {
     const brng = new RNG(seed ^ 0xbeac);
-    for (let x = XS[3] + 40; x < XS[11] + 40; x += brng.float(28, 46)) {
+    for (let x = XS[3] + 40; x < XS[XS.length - 1] + 40; x += brng.float(28, 46)) {
       if (Math.abs(x - 430) < 30) continue; // leave the Ferris wheel clear
       const n = brng.int(2, 5);
       const cz = COAST_Z + 30 + brng.float(0, 18);
@@ -383,7 +383,7 @@ function planStreetFurniture(layout, rng, props, circles) {
     }
   }
   // Palms on the beach side of Coast Boulevard already placed; add beach palms.
-  for (let x = XS[3] + 20; x < XS[11] + 60; x += rng.float(24, 40)) {
+  for (let x = XS[3] + 20; x < XS[XS.length - 1] + 60; x += rng.float(24, 40)) {
     const z = COAST_Z + ROAD_TYPES.avenue.halfWidth + SIDEWALK + rng.float(10, 40);
     props.palms.push({ x, z, s: rng.float(1.0, 1.4) });
     circles.push({ x, z, r: 0.35 });
@@ -421,7 +421,7 @@ export const RIDGE_GAP = { x0: 150 - 4.6, x1: 150 + 4.6 };
 function planBoundary(colliders) {
   const t = 20;
   const north = ZS[0] - ROAD_TYPES.avenue.halfWidth - SIDEWALK - 26;
-  const east = XS[11] + ROAD_TYPES.avenue.halfWidth + SIDEWALK + 26;
+  const east = XS[XS.length - 1] + ROAD_TYPES.avenue.halfWidth + SIDEWALK + 26;
   // North and east guard rails (beyond them the hills rise).
   colliders.push({ x0: WEST_SHORE_X - 50, x1: RIDGE_GAP.x0 - 1.2, z0: north - t, z1: north, wall: true });
   colliders.push({ x0: RIDGE_GAP.x1 + 1.2, x1: east + 50, z0: north - t, z1: north, wall: true });
@@ -430,7 +430,7 @@ function planBoundary(colliders) {
 
 export const BOUNDS = {
   north: ZS[0] - ROAD_TYPES.avenue.halfWidth - SIDEWALK - 26,
-  east: XS[11] + ROAD_TYPES.avenue.halfWidth + SIDEWALK + 26,
+  east: XS[XS.length - 1] + ROAD_TYPES.avenue.halfWidth + SIDEWALK + 26,
   west: WEST_SHORE_X,
   south: SHORE_Z,
 };

@@ -50,11 +50,16 @@ export async function pbrMaterial(assets, id, uvMetres, extra = {}) {
  */
 export function cleanSurface(mat, id, c) {
   mat.color.setRGB(1, 1, 1);
+  // Uniforms live on the material so every (re)compile binds this
+  // material's own values.
+  const u = (mat.userData.clean = {
+    uCleanBase: { value: new THREE.Color().setRGB(...c.base) },
+    uCleanMean: { value: c.mean },
+    uCleanDetail: { value: c.detail ?? 0.45 },
+    uMacro: { value: c.macro ?? 0.29 },
+  });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uCleanBase = { value: new THREE.Color().setRGB(...c.base) };
-    sh.uniforms.uCleanMean = { value: c.mean };
-    sh.uniforms.uCleanDetail = { value: c.detail ?? 0.45 };
-    sh.uniforms.uMacro = { value: c.macro ?? 0.29 };
+    Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uCleanBase;\nuniform float uCleanMean;\nuniform float uCleanDetail;\nuniform float uMacro;')
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -64,7 +69,11 @@ export function cleanSurface(mat, id, c) {
   diffuseColor.rgb *= uCleanBase * mix( 1.0, clamp( cleanL / uCleanMean, 0.6, 1.45 ), uCleanDetail );
 #endif`);
   };
-  mat.customProgramCacheKey = () => `clean:${id}`;
+  // One program per material: three.js skips onBeforeCompile when a program
+  // with the same key already exists, which left a material bound to another
+  // surface's clean colour (e.g. track dirt and beach sand share the 'sand' set).
+  const key = `clean:${id}:${mat.uuid}`;
+  mat.customProgramCacheKey = () => key;
 }
 
 // Clean finishes (linear base colour; mean = the scan's mean luminance).
@@ -123,3 +132,4 @@ export async function upgradeSurfaces(world, assets) {
   const ok = (await Promise.all(jobs)).filter(Boolean).length;
   return ok;
 }
+

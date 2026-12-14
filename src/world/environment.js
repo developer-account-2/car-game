@@ -278,7 +278,7 @@ function axisCoords(a0, a1, f0, f1, coarse, fine) {
 
 function buildHills() {
   const b = ridgeRoad.bounds;
-  const xs = axisCoords(-1600, 1600, b.x0 - 60, b.x1 + 60, 34, 8);
+  const xs = axisCoords(-1600, 2200, b.x0 - 60, b.x1 + 60, 34, 8);
   const zs = axisCoords(-1900, 1300, b.z0 - 60, b.z1 + 30, 34, 8);
   const nx = xs.length;
   const nz = zs.length;

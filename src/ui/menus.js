@@ -157,7 +157,7 @@ export class Menus {
     this.on(scr, '[data-a=garage]', () => g.openGarage('title'));
     this.on(scr, '[data-a=settings]', () => this.settings('title'));
     const play = (id) => {
-      if (id === 'city') return g.beginDrive();
+      if (id === 'city') return this.cityLobby();
       if (id === 'mission') return this.missions();
       if (id === 'drag') return this.comingSoon({ id: 'drag', name: 'Drag Race', color: '#ff3b5c', icon: dragIcon, long: 'Online 1 vs 1 drag races: pick a name, find a player, race. Coming in the online update.' });
       const m = byId(id);
@@ -167,6 +167,38 @@ export class Menus {
     };
     this.on(scr, '[data-main]', (el) => play(el.dataset.main));
     this.on(scr, '[data-mode]', (el) => play(el.dataset.mode));
+  }
+
+  // ---------------- City Drive lobby ----------------
+  cityLobby() {
+    const g = this.game;
+    const st = (this.cityOpts = this.cityOpts || { start: g.save.pos ? 'last' : 'strip', hour: null, traffic: 'normal' });
+    const starts = [['last', 'Where I left'], ['strip', 'Sunset Strip'], ['downtown', 'Downtown'], ['marina', 'Marina Heights'], ['harbor', 'Old Harbor'], ['hills', 'Hillcrest']];
+    const hours = [[null, 'Now'], [8, 'Morning'], [13, 'Midday'], [18.3, 'Sunset'], [22.5, 'Night']];
+    const traffic = [['light', 'Light'], ['normal', 'Normal'], ['heavy', 'Heavy']];
+    const row = (key, opts) => opts.map(([v, label]) => `<button class="opt${st[key] === v ? ' on' : ''}" data-k="${key}" data-v="${v}">${label}</button>`).join('');
+    const scr = this.mount('lobby', `
+      <div class="panel glass lobby city-lobby" style="--mc:#3fe0b0">
+        <div class="lobby-head">
+          <div><div class="kicker">Free roam</div><h2>City Drive</h2></div>
+        </div>
+        <p class="blurb">Cruise the whole of Solace Bay: downtown towers, the new Marina Heights district, the harbour and the beach road. Traffic lights, real traffic, no timer.</p>
+        <div class="opt-group"><span class="d2-k">START</span><div class="opts">${row('start', starts)}</div></div>
+        <div class="opt-group"><span class="d2-k">TIME</span><div class="opts">${row('hour', hours)}</div></div>
+        <div class="opt-group"><span class="d2-k">TRAFFIC</span><div class="opts">${row('traffic', traffic)}</div></div>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn" data-a="back">Back</button>
+          <button class="btn primary" data-a="go">Drive</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-k]', (el) => {
+      const k = el.dataset.k;
+      const v = el.dataset.v;
+      st[k] = k === 'hour' ? (v === 'null' ? null : Number(v)) : v;
+      this.cityLobby();
+    });
+    this.on(scr, '[data-a=back]', () => this.title());
+    this.on(scr, '[data-a=go]', () => g.startCity(st));
   }
 
   // ---------------- Missions career ----------------

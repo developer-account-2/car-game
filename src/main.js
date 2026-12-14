@@ -47,6 +47,15 @@ import { Post } from './core/post.js';
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 
 export const SPAWN = { x: 210, z: 294.4, yaw: Math.PI / 2 };
+// City Drive start points (right-hand lane, facing west along the road).
+export const CITY_STARTS = {
+  strip: { name: 'Sunset Strip', x: 210, z: 294.4, yaw: Math.PI / 2 },
+  downtown: { name: 'Downtown', x: -30, z: -145.6, yaw: Math.PI / 2 },
+  marina: { name: 'Marina Heights', x: 905, z: -145.6, yaw: Math.PI / 2 },
+  harbor: { name: 'Old Harbor', x: -530, z: 78, yaw: Math.PI / 2 },
+  hills: { name: 'Hillcrest', x: 330, z: -502, yaw: Math.PI / 2 },
+};
+export const CITY_TRAFFIC = { light: 0.45, normal: 0.8, heavy: 1 };
 
 class Game {
   constructor() {
@@ -417,6 +426,15 @@ class Game {
     this.titleShots.reset();
     this.titleFocus.copy(this.player.position);
     this.menus.title();
+  }
+
+  /** City Drive lobby choices: start point, time of day, traffic. */
+  startCity({ start = 'last', hour = null, traffic = 'normal' } = {}) {
+    this.cityTraffic = CITY_TRAFFIC[traffic] ?? 0.8;
+    if (hour !== null) this.hour = hour;
+    const sp = CITY_STARTS[start];
+    if (sp) this.player.teleport(sp.x, sp.z, sp.yaw);
+    this.beginDrive();
   }
 
   beginDrive() {
@@ -1214,7 +1232,7 @@ class Game {
       this.traffic.rain = rain;
       // Fewer cars between 1am and 5am.
       const h = this.hour;
-      this.traffic.density = h >= 1 && h < 5 ? 0.45 : h >= 0 && h < 1 ? 0.7 : h >= 5 && h < 6 ? 0.7 : 1;
+      this.traffic.density = (h >= 1 && h < 5 ? 0.45 : h >= 0 && h < 1 ? 0.7 : h >= 5 && h < 6 ? 0.7 : 1) * (this.cityTraffic ?? 0.8);
       this.audio.setRain(rain);
       for (const e of this.weather.events) {
         if (e.type === 'thunder') this.audio.thunder(e.delay);
