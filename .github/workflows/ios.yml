@@ -5,6 +5,10 @@ name: Build iOS IPA (unsigned)
 # Apple Developer account and signing secrets.
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
 
 jobs:
   ipa:
