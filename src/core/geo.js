@@ -84,7 +84,7 @@ export function canvasTexture(size, draw, { repeat = true, srgb = true } = {}) {
   draw(ctx, size);
   const t = new THREE.CanvasTexture(c);
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = 8; // sharp road and ground at grazing angles
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;

@@ -7,6 +7,7 @@ import { TrackMode, fmtTime } from './mode.js';
 import { CollisionWorld, respond } from '../world/collision.js';
 import { SURF } from '../world/ground.js';
 import { createWaterMaterial } from '../world/environment.js';
+import { pineGeometry, treeMaterial } from '../world/trees.js';
 import { TrackPath, ribbonGeometry, terrainTiles, trackMaterials, gateMesh, fbm, noise2 } from './track.js';
 
 export const MOUNTAIN = {
@@ -294,19 +295,15 @@ export class MountainMode extends TrackMode {
       rocks.push({ x: P.x[i] + -P.tz[i] * side * lat, z: P.z[i] + P.tx[i] * side * lat, s: 0.4 + rng() * 0.8 });
     }
     const hb = (x, z) => this.baseHeight(x, z);
-    g.add(instanced(new THREE.DodecahedronGeometry(1.1, 0), new THREE.MeshStandardMaterial({ color: 0x8c8276, roughness: 0.95, flatShading: true }), rocks, (r, m4) => {
+    g.add(instanced(new THREE.DodecahedronGeometry(1.1, 1), new THREE.MeshStandardMaterial({ color: 0x8c8276, roughness: 0.95 }), rocks, (r, m4) => {
       m4.compose(new THREE.Vector3(r.x, hb(r.x, r.z) + 0.25 * r.s, r.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.s, r.x, r.z)), new THREE.Vector3(r.s * 1.3, r.s * 0.75, r.s));
     }));
-    g.add(instanced(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x5f6b34, roughness: 0.95, flatShading: true }), bushes, (b, m4) => {
+    g.add(instanced(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0x55652e, roughness: 0.95 }), bushes, (b, m4) => {
       m4.compose(new THREE.Vector3(b.x, hb(b.x, b.z) + 0.3 * b.s, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, b.x, 0)), new THREE.Vector3(b.s * 1.4, b.s * 0.8, b.s * 1.2));
     }));
-    const pine = new THREE.ConeGeometry(2.2, 7, 7);
-    pine.translate(0, 5.6, 0);
-    const trunk = new THREE.CylinderGeometry(0.26, 0.34, 2.4, 6);
-    trunk.translate(0, 1.2, 0);
-    const placeTree = (t, m4) => m4.compose(new THREE.Vector3(t.x, hb(t.x, t.z) - 0.1, t.z), new THREE.Quaternion(), new THREE.Vector3(t.s, t.s, t.s));
-    g.add(instanced(pine, new THREE.MeshStandardMaterial({ color: 0x3a5a34, roughness: 0.9, flatShading: true }), trees, placeTree));
-    g.add(instanced(trunk, new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.9 }), trees, placeTree));
+    const pine = pineGeometry();
+    const placeTree = (t, m4) => m4.compose(new THREE.Vector3(t.x, hb(t.x, t.z) - 0.1, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.x * 3.7 + t.z), new THREE.Vector3(t.s, t.s * (0.9 + (t.x * 7.31 % 1 + 1) % 1 * 0.3), t.s));
+    g.add(instanced(pine, treeMaterial(), trees, placeTree));
     const circles = [];
     for (const r of rocks) if (P.nearest(r.x, r.z, 24).d < 24) circles.push({ x: r.x, z: r.z, r: 1.0 * r.s });
     for (const t of trees) if (P.nearest(t.x, t.z, 24).d < 24) circles.push({ x: t.x, z: t.z, r: 0.45 * t.s });

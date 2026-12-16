@@ -295,7 +295,9 @@ export class PlayerCar {
       // From inside: see out through the glass, and see pillars/roof from behind.
       const mats = this.model.mats;
       mats.glass.opacity = on ? 0.12 : 0.86;
-      mats.paint.side = on ? THREE.DoubleSide : THREE.FrontSide;
+      // The shell's inner faces read as a painted box from inside; hide them
+      // and let the interior's own trimmed pillars and headliner frame the view.
+      mats.paint.side = THREE.FrontSide;
       mats.paint.needsUpdate = true;
     }
   }

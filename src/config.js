@@ -7,8 +7,8 @@ export const QUALITY = {
     label: 'Low',
     shadows: false,
     shadowMapSize: 0,
-    maxPixelRatio: 1.0,
-    minPixelRatio: 0.55,
+    maxPixelRatio: 1.5,
+    minPixelRatio: 1.0,
     drawDistance: 480,
     viewDistance: 1000,
     textureTier: '1k',
@@ -27,8 +27,8 @@ export const QUALITY = {
     label: 'Medium',
     shadows: true,
     shadowMapSize: 1024,
-    maxPixelRatio: 1.35,
-    minPixelRatio: 0.6,
+    maxPixelRatio: 2,
+    minPixelRatio: 1.25,
     drawDistance: 560,
     viewDistance: 1300,
     textureTier: '1k',
@@ -49,8 +49,8 @@ export const QUALITY = {
     shadowMapSize: 2048,
     // High is tuned to hold a steady 30 fps on mid-range phones: sharper
     // than Medium, but no 2x supersampling and only 2x MSAA under the bloom.
-    maxPixelRatio: 1.6,
-    minPixelRatio: 0.75,
+    maxPixelRatio: 2,
+    minPixelRatio: 1.5,
     // Object counts (props, traffic, draw distance) match Medium: on phones
     // draw calls cost CPU time in the browser's GPU process; High spends its
     // budget on resolution, shadows, textures and post instead.
@@ -86,14 +86,17 @@ export function presetFor(name, nav = typeof navigator !== 'undefined' ? navigat
   const mem = nav.deviceMemory || 4;
   const q = { ...base };
   if (name === 'high') {
+    // Sharpness first (crisp like a native mobile game); pay for it with a
+    // smaller shadow map and no post-AA instead of a blurry upscale.
     q.msaa = 0;
-    q.maxPixelRatio = 1.35;
-    q.minPixelRatio = 0.7;
-    q.shadowMapSize = 1536;
+    q.maxPixelRatio = 2;
+    q.minPixelRatio = 1.5;
+    q.shadowMapSize = 1024;
     if (mem < 8) q.textureTier = '1k';
   }
   if (name === 'medium') {
-    q.maxPixelRatio = 1.2;
+    q.maxPixelRatio = 1.75;
+    q.minPixelRatio = 1.25;
     q.shadowMapSize = 1024;
   }
   return q;

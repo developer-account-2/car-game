@@ -212,14 +212,17 @@ export class Effects {
       if (paved && k > 0.4 && p.speed > 2 && Math.random() < dt * 30 * k) {
         this.emit(wx - fx * 0.3, y + 0.25, wz - fz * 0.3, (Math.random() - 0.5) * 1.2 - p.vx * 0.1, 0.6 + Math.random() * 0.6, (Math.random() - 0.5) * 1.2 - p.vz * 0.1, 0.9, 1.6 + Math.random(), [0.86, 0.86, 0.88], 0.32 * k, 2.6);
       }
-      if (loose && p.speed > 4 && rear && Math.random() < dt * 12 * Math.min(1, p.speed / 20)) {
+      // Loose ground: a little dust only while pulling away or spinning the
+      // tyres, never a permanent cloud that hides the view.
+      const launch = (p.speed < 8 && (p.load || 0) > 0.4) || p.wheelspin > 0.45;
+      if (loose && launch && p.speed > 1 && rear && Math.random() < dt * 8) {
         const c = surface === 'sand' ? [0.86, 0.78, 0.6] : surface === 'dirt' ? [0.62, 0.5, 0.36] : [0.48, 0.42, 0.3];
-        this.emit(wx - fx * 0.4, y + 0.2, wz - fz * 0.4, -p.vx * 0.15 + (Math.random() - 0.5), 0.8 + Math.random(), -p.vz * 0.15 + (Math.random() - 0.5), 0.6, 1.2, c, 0.5, 2.2);
+        this.emit(wx - fx * 0.4, y + 0.2, wz - fz * 0.4, -p.vx * 0.15 + (Math.random() - 0.5), 0.8 + Math.random(), -p.vz * 0.15 + (Math.random() - 0.5), 0.6, 1.2, c, 0.25, 1.4);
       }
       // Dirt tracks: thick dust plumes from every wheel, bigger when sliding.
-      if (surface === 'dirt' && p.speed > 3 && Math.random() < dt * (10 + p.speed * 0.9 + p.skid * 25)) {
-        const s = 0.9 + Math.min(1.6, p.speed / 18) + p.skid;
-        this.emit(wx - fx * 0.5, y + 0.15, wz - fz * 0.5, -p.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 1.2, -p.vz * 0.12 + (Math.random() - 0.5) * 1.5, s, 1.6 + Math.random() * 1.2, [0.66, 0.54, 0.38], 0.42, 3.2);
+      if (surface === 'dirt' && launch && driven && Math.random() < dt * 5) {
+        const s = 0.5 + p.wheelspin * 0.4;
+        this.emit(wx - fx * 0.5, y + 0.15, wz - fz * 0.5, -p.vx * 0.12 + (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 1.2, -p.vz * 0.12 + (Math.random() - 0.5) * 1.5, s, 1.6 + Math.random() * 1.2, [0.66, 0.54, 0.38], 0.14, 1.4);
       }
     }
     // Exhaust: puffs under load, visible at low speed.

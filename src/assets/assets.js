@@ -71,7 +71,7 @@ export class Assets {
       const t = await this.ktx2.loadAsync(BASE + path);
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = 4;
+      t.anisotropy = 8; // sharp road and ground at grazing angles
       t.needsUpdate = true;
       this.stats.textures++;
       this.loadedTextures = this.loadedTextures || [];

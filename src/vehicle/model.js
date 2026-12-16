@@ -450,9 +450,10 @@ function buildInterior(cabin, spec, opts = {}) {
   const wsZ = cabin.wsZ;
   const eyeZ = wsZ + 0.98;
   const dashTop = cabin.beltY - 0.03;
-  const leather = new THREE.MeshStandardMaterial({ color: 0x4a443c, roughness: 0.7, metalness: 0, emissive: 0x0c0b0a });
-  const plastic = new THREE.MeshStandardMaterial({ color: 0x33363c, roughness: 0.55, metalness: 0.05, emissive: 0x08090a });
-  const soft = new THREE.MeshStandardMaterial({ color: 0x6a655c, roughness: 0.9, emissive: 0x111010 });
+  // Dark, low-contrast trim like a real cabin (light grey boxes read as toys).
+  const leather = new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: 0.65, metalness: 0, emissive: 0x060505 });
+  const plastic = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.6, metalness: 0.05, emissive: 0x050506 });
+  const soft = new THREE.MeshStandardMaterial({ color: 0x3a3733, roughness: 0.95, emissive: 0x0a0a09, side: THREE.DoubleSide });
   const satin = new THREE.MeshStandardMaterial({ color: 0x8a8d93, roughness: 0.35, metalness: 0.8 });
   const box = (w, h, d, x, y, z, mat, rx = 0) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -468,10 +469,44 @@ function buildInterior(cabin, spec, opts = {}) {
     box(0.05, 0.42, eyeZ + 0.9 - wsZ, sx * (W / 2 - 0.06), dashTop - 0.2, (wsZ + eyeZ + 0.9) / 2, plastic);
     box(0.07, 0.05, 0.4, sx * (W / 2 - 0.08), dashTop - 0.02, eyeZ - 0.05, satin); // door handle trim
   }
-  // Dashboard: top slab sloping to the windscreen, lower fascia.
+  // Dashboard: a rounded moulding (extruded profile) sweeping down from the
+  // windscreen, not a flat slab.
   const dashDepth = eyeZ - 0.62 - wsZ;
-  box(W * 0.94, 0.06, dashDepth, 0, dashTop - 0.03, wsZ + dashDepth / 2, plastic, 0.08);
-  box(W * 0.94, 0.3, 0.08, 0, dashTop - 0.2, wsZ + dashDepth, plastic);
+  const prof = new THREE.Shape();
+  prof.moveTo(0, 0);
+  prof.lineTo(dashDepth * 0.55, 0.035);
+  prof.quadraticCurveTo(dashDepth + 0.06, 0.05, dashDepth + 0.04, -0.12);
+  prof.quadraticCurveTo(dashDepth + 0.02, -0.3, dashDepth - 0.06, -0.36);
+  prof.lineTo(0, -0.36);
+  prof.closePath();
+  const dashGeo = new THREE.ExtrudeGeometry(prof, { depth: W * 0.94, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 8 });
+  dashGeo.rotateY(-Math.PI / 2);
+  dashGeo.translate(W * 0.47, dashTop - 0.03, wsZ);
+  group.add(new THREE.Mesh(dashGeo, plastic));
+  // Cowl hood over the instruments.
+  const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.46, 16, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2), plastic);
+  cowl.material = plastic;
+  cowl.scale.set(1, 0.45, 0.8);
+  cowl.position.set(driverX, dashTop + 0.06, eyeZ - 0.78);
+  group.add(cowl);
+  // A-pillars and roof rails in trim colour (the body shell is hidden from inside).
+  const strut = (ax, ay, az, bx, by, bz, r) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.2, len, 8), plastic);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    group.add(m);
+  };
+  const roofY = cabin.roofY - 0.06;
+  for (const sx of [-1, 1]) {
+    strut(sx * W * 0.47, dashTop, wsZ + 0.02, sx * W * 0.42, roofY, cabin.roofFZ + 0.05, 0.045);
+    strut(sx * W * 0.42, roofY, cabin.roofFZ + 0.05, sx * W * 0.42, roofY, cabin.roofRZ, 0.035);
+    strut(sx * W * 0.46, dashTop - 0.05, cabin.roofRZ - 0.1, sx * W * 0.42, roofY, cabin.roofRZ, 0.07);
+  }
+  // Windscreen header.
+  box(W * 0.84, 0.07, 0.12, 0, roofY, cabin.roofFZ + 0.06, plastic);
   // Centre console + stack with a glowing screen.
   box(0.26, 0.3, 0.9, 0, dashTop - 0.38, eyeZ - 0.2, plastic);
   box(0.24, 0.32, 0.06, 0, dashTop - 0.16, wsZ + dashDepth + 0.02, plastic, -0.25);

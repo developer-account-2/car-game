@@ -6,14 +6,15 @@ import * as THREE from 'three';
 import { TrackMode, fmtTime } from './mode.js';
 import { CollisionWorld } from '../world/collision.js';
 import { SURF } from '../world/ground.js';
+import { pineGeometry, treeMaterial } from '../world/trees.js';
 import { TrackPath, ribbonGeometry, terrainTiles, trackMaterials, gateMesh, fbm, noise2 } from './track.js';
 
 export const OFFROAD = {
-  half: 6, // dirt road half-width
-  blend: 12, // metres over which the terrain blends into the road
+  half: 4.2, // narrow mountain trail half-width
+  blend: 10, // metres over which the terrain blends into the road
   laps: 2,
   checkpoints: 7,
-  outOfBounds: 42,
+  outOfBounds: 30,
 };
 
 export const OFFROAD_POINTS = [
@@ -23,12 +24,15 @@ export const OFFROAD_POINTS = [
 
 /** Hills: broad rolling terrain plus smaller undulations (metres). */
 export function terrain(x, z) {
-  return 36 * fbm(x / 260 + 11, z / 260 + 5, 3) + 6 * fbm(x / 55, z / 55, 9) - 22;
+  // A mountain massif: a tall ridge through the middle of the course plus
+  // rolling shoulders and rough detail, so the trail climbs and dives hard.
+  const ridge = 1 - Math.abs(fbm(x / 420 + 3, z / 420 + 9, 2) * 2 - 1);
+  return 70 * ridge + 34 * fbm(x / 230 + 11, z / 230 + 5, 3) + 7 * fbm(x / 45, z / 45, 9) - 60;
 }
 
 /** Medal times for a track length (s): gold at ~83 km/h average. */
 export function medalTimes(length, laps = OFFROAD.laps) {
-  const gold = Math.round((length * laps) / 23);
+  const gold = Math.round((length * laps) / 15); // ~54 km/h: a technical trail
   return { gold, silver: Math.round(gold * 1.15), bronze: Math.round(gold * 1.35) };
 }
 
@@ -115,16 +119,21 @@ export class OffroadMode extends TrackMode {
       }
       return out;
     };
-    y = smooth(smooth(y, 14), 10);
+    // Less smoothing than a race track: steep pitches and crests stay in.
+    y = smooth(smooth(y, 11), 7);
     // Jump sites: the three straightest stretches (heading change over the
     // run-up and landing), well apart, away from the finish and the whoops.
     this.whoops = [[0.26, 0.32], [0.58, 0.63]].map(([a, b]) => [a * P.length, b * P.length]);
+    this.rockS = [[0.4, 0.48], [0.72, 0.8], [0.86, 0.92]].map(([a, b]) => [a * P.length, b * P.length]);
     const yAt = (s) => y[P.idx(Math.round(s / P.step))];
     // Kickers on the straightest stretches (clear of the whoops and the
     // finish); checkpoints in a jump's run-up or landing move past it, so
     // nobody flies into a banner.
-    const blocked = [...this.whoops.map(([a, b]) => [a - 60, b + 60]), [P.length - 140, P.length]];
+    const blocked = [...this.whoops, ...this.rockS].map(([a, b]) => [a - 60, b + 60]).concat([[P.length - 140, P.length]]);
     this.jumpS = pickJumpSites(P, blocked, 3, (s) => Math.abs(yAt(s + 50) - yAt(s - 40)) / 90);
+    // On the mountain only keep kickers where the slope is gentle enough to
+    // flatten without a wall at either end.
+    this.jumpS = this.jumpS.filter((js) => Math.abs(yAt(js + 68) - yAt(js)) < 3 && Math.abs(yAt(js - 44) - yAt(js)) < 3);
     this.laps.cps = this.laps.cps.map((c) => {
       const js = this.jumpS.find((j) => c > j - 140 && c < j + 40);
       return js === undefined ? c : js + 45;
@@ -139,7 +148,34 @@ export class OffroadMode extends TrackMode {
         y[i] = y[i] + (h - y[i]) * Math.max(0, Math.min(1, edge));
       }
     }
+    // Cap the pitch at ~30%: steep enough to need care, never a wall.
+    const maxRise = 0.28 * P.step;
+    for (let pass = 0; pass < 4; pass++) {
+      // Closed loop: wrap around so the seam is clamped too.
+      for (let k = 1; k <= 2 * n; k++) {
+        const i = P.idx(k);
+        const a = y[P.idx(k - 1)];
+        y[i] = Math.min(a + maxRise, Math.max(a - maxRise, y[i]));
+      }
+      for (let k = 2 * n; k >= 1; k--) {
+        const i = P.idx(k - 1);
+        const a = y[P.idx(k)];
+        y[i] = Math.min(a + maxRise, Math.max(a - maxRise, y[i]));
+      }
+    }
     this.roadY = y;
+  }
+
+  /** Rock gardens: lumpy, rutted ground across the trail (metres). */
+  rocky(s, x, z) {
+    for (const [a, b] of this.rockS || []) {
+      if (s > a && s < b) {
+        const fade = Math.min(1, (s - a) / 8, (b - s) / 8);
+        const n = noise2(x / 1.7, z / 1.7, 3);
+        return fade * Math.max(0, n - 0.45) * 0.9;
+      }
+    }
+    return 0;
   }
 
   whoop(s) {
@@ -164,7 +200,7 @@ export class OffroadMode extends TrackMode {
     const n = this.path.nearest(x, z, OFFROAD.half + OFFROAD.blend + 8);
     if (n.d === Infinity) return terrain(x, z);
     const road = this.roadHeight(n);
-    if (n.d <= OFFROAD.half) return road;
+    if (n.d <= OFFROAD.half) return road + this.rocky(n.s, x, z);
     const t = Math.min(1, (n.d - OFFROAD.half) / OFFROAD.blend);
     const sm = t * t * (3 - 2 * t);
     return road + (terrain(x, z) - road) * sm;
@@ -181,7 +217,7 @@ export class OffroadMode extends TrackMode {
 
   roughness(x, z) {
     const n = this.path.nearest(x, z, 20);
-    return n.d <= OFFROAD.half + 0.5 ? 0.45 : 0.85;
+    return n.d <= OFFROAD.half + 0.5 ? 0.6 : 0.9;
   }
 
   async build() {
@@ -225,17 +261,23 @@ export class OffroadMode extends TrackMode {
       if (dense > 0.55) trees.push({ x, z, s: 0.8 + rng() * 0.7 });
       else if (dense < 0.25 && rng() < 0.5) rocks.push({ x, z, s: 0.6 + rng() * 1.6 });
     }
-    const rockMesh = instanced(new THREE.DodecahedronGeometry(1.1, 0), new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true }), rocks, (r, m4) => {
+    // Boulders hugging the trail edges: precision, not flat-out speed.
+    for (let s2 = 30; s2 < P.length - 60; s2 += 14 + rng() * 22) {
+      const q = P.at(s2);
+      const side = rng() < 0.5 ? -1 : 1;
+      const off = OFFROAD.half + 0.6 + rng() * 1.2;
+      const x = q.x + q.tz * -side * off;
+      const z = q.z + q.tx * side * off;
+      if (this.jumpS.some((j) => Math.abs(j - s2) < 70)) continue;
+      rocks.push({ x, z, s: 0.55 + rng() * 0.5 });
+    }
+    const rockMesh = instanced(new THREE.DodecahedronGeometry(1.1, 1), new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95 }), rocks, (r, m4) => {
       m4.compose(new THREE.Vector3(r.x, this.baseHeight(r.x, r.z) + 0.3 * r.s, r.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.s, r.x, r.z)), new THREE.Vector3(r.s * 1.2, r.s * 0.8, r.s));
     });
     g.add(rockMesh);
-    const pine = new THREE.ConeGeometry(2.4, 7.5, 7);
-    pine.translate(0, 6.2, 0);
-    const trunk = new THREE.CylinderGeometry(0.28, 0.36, 2.6, 6);
-    trunk.translate(0, 1.3, 0);
-    const placeTree = (t, m4) => m4.compose(new THREE.Vector3(t.x, this.baseHeight(t.x, t.z) - 0.1, t.z), new THREE.Quaternion(), new THREE.Vector3(t.s, t.s, t.s));
-    g.add(instanced(pine, new THREE.MeshStandardMaterial({ color: 0x2f5a35, roughness: 0.9, flatShading: true }), trees, placeTree));
-    g.add(instanced(trunk, new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.9 }), trees, placeTree));
+    const pine = pineGeometry();
+    const placeTree = (t, m4) => m4.compose(new THREE.Vector3(t.x, this.baseHeight(t.x, t.z) - 0.1, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.x * 3.7 + t.z), new THREE.Vector3(t.s, t.s * (0.9 + (t.x * 7.31 % 1 + 1) % 1 * 0.3), t.s));
+    g.add(instanced(pine, treeMaterial(), trees, placeTree));
     const circles = [];
     for (const r of rocks) if (P.nearest(r.x, r.z, 30).d < 30) circles.push({ x: r.x, z: r.z, r: 1.0 * r.s });
     for (const t of trees) if (P.nearest(t.x, t.z, 30).d < 30) circles.push({ x: t.x, z: t.z, r: 0.45 * t.s });

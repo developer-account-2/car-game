@@ -77,7 +77,7 @@ export class CameraRig {
       else {
         // Stiffer follow at very high speed so a 400 km/h car doesn't shrink
         // into the distance (lag ≈ v / stiffness).
-        const k = 1 - Math.exp(-dt * (9 + Math.max(0, speed - 30) * 0.35));
+        const k = 1 - Math.exp(-dt * (8 + Math.min(14, Math.max(0, speed - 30) * 0.25)));
         this.pos.lerp(want, k);
         // Never let the camera lag too far behind at high speed.
         this.pos.y = lerp(this.pos.y, want.y, 1 - Math.exp(-dt * 6));
@@ -85,7 +85,7 @@ export class CameraRig {
       const ahead = 4 + clamp(speed * 0.04, 0, 3);
       this.look.set(carPos.x + fx * ahead * (1 - this.assist * 0.3), carPos.y + Hc * 0.62 - this.assist * 0.6, carPos.z + fz * ahead * (1 - this.assist * 0.3));
       // Speed widens the view; a hard launch kicks it a little wider still.
-      fov = this.fovBase + clamp((speed - 8) * 0.26, 0, 20) + clamp(g.lon * 0.25, 0, 3);
+      fov = this.fovBase + clamp((speed - 8) * 0.2, 0, 14) + clamp(g.lon * 0.15, 0, 2);
       this.roll = clamp(-g.lat * 0.0045, -0.05, 0.05); // leans out of the turn
     } else if (this.mode === 'cockpit') {
       const g = this.gforce(dt, p, snap);
@@ -98,22 +98,28 @@ export class CameraRig {
       this.tmp.set(it.head.x, it.head.y - 0.9, it.head.z + (this.lookBack ? 12 : -12));
       car.model.body.localToWorld(this.tmp);
       this.look.copy(this.tmp);
-      fov = 64 + clamp((speed - 10) * 0.22, 0, 10);
+      fov = 72 + clamp((speed - 10) * 0.12, 0, 6);
     } else if (this.mode === 'bumper') {
       this.roll = 0;
       const fy = -Math.sin(p.yaw + (this.lookBack ? Math.PI : 0));
       const fzz = -Math.cos(p.yaw + (this.lookBack ? Math.PI : 0));
-      const h = car.spec.dims.height * 0.78;
-      this.pos.set(carPos.x + fy * 0.3, carPos.y + h, carPos.z + fzz * 0.3);
-      this.look.set(carPos.x + fy * 20, carPos.y + h - 0.6, carPos.z + fzz * 20);
+      // Low on the front bumper, just ahead of the bodywork (never inside it).
+      const h = Math.min(0.75, car.spec.dims.height * 0.42);
+      const nose = car.spec.dims.length * 0.5 + 0.12;
+      this.pos.set(carPos.x + fy * nose, carPos.y + h, carPos.z + fzz * nose);
+      this.look.set(carPos.x + fy * (nose + 25), carPos.y + h - 0.2, carPos.z + fzz * (nose + 25));
       fov = 70 + clamp((speed - 10) * 0.3, 0, 15);
     } else if (this.mode === 'cinematic') {
       this.roll = 0;
       // Roadside shots that re-place themselves ahead of the car.
       this.cine.timer -= dt;
       const d = this.cine.pos.distanceTo(carPos);
-      if (this.cine.timer <= 0 || d > 70) {
-        const ahead = 20 + speed * 2.2;
+      const pfx0 = -Math.sin(p.yaw);
+      const pfz0 = -Math.cos(p.yaw);
+      // How far the car is past the camera (positive once it has gone by).
+      const past = (carPos.x - this.cine.pos.x) * pfx0 + (carPos.z - this.cine.pos.z) * pfz0;
+      if (this.cine.timer <= 0 && (past > 15 || d > 160) || past > 45 || d > 260) {
+        const ahead = 25 + Math.min(speed, 70) * 1.6;
         const side = (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 6);
         const rx = Math.cos(p.yaw);
         const rz = -Math.sin(p.yaw);
@@ -124,7 +130,8 @@ export class CameraRig {
       }
       this.pos.copy(this.cine.pos);
       this.look.set(carPos.x, carPos.y + 0.8, carPos.z);
-      fov = clamp(70 - d * 0.6, 22, 60);
+      // Smooth zoom (no snapping) and a camera that eases rather than jumps.
+      fov = clamp(68 - d * 0.35, 24, 60);
     }
 
     // Nitro: wider FOV punch (eased in/out) for the sense of speed.
@@ -139,9 +146,9 @@ export class CameraRig {
     this.t = (this.t || 0) + dt;
     const t = this.t;
     const rough = car.surfaceRough ?? 0.15;
-    const vib = clamp(speed / 45, 0, 1) * (0.012 + rough * 0.05) + this.boostFx * 0.018;
+    const vib = clamp(speed / 45, 0, 1) * (0.004 + rough * 0.03) + this.boostFx * 0.008;
     const hit = this.shake * 0.22;
-    const f = 1 + speed * 0.06; // vibration gets faster with speed
+    const f = 1 + Math.min(speed, 30) * 0.02; // gentle, capped: no strobing at 30 fps
     const nx = Math.sin(t * 13.1 * f) * 0.5 + Math.sin(t * 23.7 * f + 1.3) * 0.3 + Math.sin(t * 5.3 + 0.7) * 0.2;
     const ny = Math.sin(t * 17.3 * f + 2.1) * 0.5 + Math.sin(t * 29.9 * f) * 0.3 + Math.sin(t * 7.1 + 1.9) * 0.2;
     const hx = Math.sin(t * 41) * 0.6 + Math.sin(t * 67 + 0.4) * 0.4;
@@ -152,7 +159,7 @@ export class CameraRig {
     cam.lookAt(this.look);
     const r = this.roll || 0;
     if (r) cam.rotateZ(r);
-    const near = this.mode === 'cockpit' ? 0.06 : 0.3;
+    const near = this.mode === 'cockpit' ? 0.06 : this.mode === 'bumper' ? 0.1 : 0.3;
     if (Math.abs(cam.fov - fov) > 0.05 || cam.near !== near) {
       cam.fov = snap ? fov : damp(cam.fov, fov, 3, dt);
       cam.near = near;

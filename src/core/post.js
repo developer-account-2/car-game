@@ -65,7 +65,8 @@ export class Post {
   /** Speed (m/s) and nitro drive the radial blur. */
   setMotion(speed, boost = 0) {
     if (!this.grade) return;
-    const b = Math.max(0, Math.min(1, (speed - 28) / 60)) + boost * 0.5;
+    // Speed blur smeared the whole view on phones; only a hint while on nitro.
+    const b = boost * 0.25;
     const u = this.grade.uniforms.uBlur;
     u.value += (b - u.value) * 0.1;
   }

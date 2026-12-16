@@ -6,6 +6,7 @@ import { BOUNDS } from './cityPlan.js';
 import { WEST_SHORE_X, SHORE_Z, CURB_H } from './layout.js';
 import { beachHeight } from './ground.js';
 import { RNG } from '../core/rng.js';
+import { broadleafGeometry, pineGeometry } from './trees.js';
 
 const CHUNK = 260;
 
@@ -42,21 +43,9 @@ function lampGeometry() {
 }
 
 function treeGeometry(kind) {
-  if (kind === 1) {
-    return colored([
-      [at(new THREE.CylinderGeometry(0.18, 0.26, 2.4, 5), 0, 1.2, 0), 0x5a4030],
-      [at(new THREE.ConeGeometry(2.0, 4.2, 7), 0, 3.6, 0), 0x2f5a36],
-      [at(new THREE.ConeGeometry(1.5, 3.4, 7), 0, 5.6, 0), 0x356640],
-    ]);
-  }
-  const crown = new THREE.IcosahedronGeometry(2.1, 0);
-  crown.scale(1, 0.9, 1);
-  const crown2 = new THREE.IcosahedronGeometry(1.5, 0);
-  return colored([
-    [at(new THREE.CylinderGeometry(0.16, 0.26, 3.2, 5), 0, 1.6, 0), 0x5e4532],
-    [at(crown, 0, 4.4, 0), 0x4f7a34],
-    [at(crown2, 0.8, 5.5, 0.4), 0x5d8a3c],
-  ]);
+  // Smooth, clumpy crowns (see trees.js) instead of faceted low-poly shapes.
+  if (kind === 1) return pineGeometry().scale(0.8, 0.8, 0.8);
+  return broadleafGeometry();
 }
 
 function palmGeometry() {
@@ -243,7 +232,7 @@ export function buildProps(plan, quality) {
 
   // Trees (two species) with per-instance colour variation.
   const rng = new RNG(42);
-  const treeMat = swayMaterial({}, 0.0035);
+  const treeMat = swayMaterial({ side: THREE.DoubleSide }, 0.0035);
   propGroups.trees = new THREE.Group();
   group.add(propGroups.trees);
   for (const kind of [0, 1]) {

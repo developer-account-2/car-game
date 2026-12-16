@@ -179,7 +179,8 @@ test('off-road track: closed loop, smooth road height, flat jump sites, sane med
     maxStep = Math.max(maxStep, Math.abs(m.roadY[j] - m.roadY[i]));
   }
   assert.ok(maxStep < 0.6, `road height step ${maxStep.toFixed(2)} m per 2 m`);
-  assert.equal(m.jumpS.length, 3);
+  // Mountain trail: kickers only where the slope allows (possibly none).
+  assert.ok(m.jumpS.length <= 3);
   for (const js of m.jumpS) {
     for (const g of [0, P.length, ...m.laps.cps]) assert.ok(!(js > g - 40 && js < g + 140), `jump at ${js.toFixed(0)} clear of gate ${g.toFixed(0)}`);
   }

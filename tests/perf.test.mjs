@@ -34,10 +34,12 @@ test('scale changes are quantised to 0.05 steps', () => {
   assert.equal(Math.round(st.scale * 20), st.scale * 20);
 });
 
-test('High preset targets a steady 30 fps with mobile-sane limits', () => {
+test('High preset targets a steady 30 fps and never renders blurry', () => {
   const h = QUALITY.high;
   assert.equal(h.targetFps, 30);
-  assert.ok(h.maxPixelRatio <= 1.6 && (h.msaa || 0) <= 2);
+  assert.ok(h.maxPixelRatio <= 2 && (h.msaa || 0) <= 2);
+  // Sharpness floor: dynamic resolution never drops below native 1x.
+  for (const q of Object.values(QUALITY)) assert.ok(q.minPixelRatio >= 1, `${q.label} min ${q.minPixelRatio}`);
   for (const q of Object.values(QUALITY)) {
     const [l0, l1] = lodDistances(q);
     assert.ok(l0 <= 180 && l1 <= 380, `${q.label}: aggressive detail ranges (${l0}/${l1} m)`);
