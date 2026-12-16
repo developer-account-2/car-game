@@ -524,3 +524,20 @@ input[type=range] { accent-color: var(--accent); }
   .opt-group { margin: 5px 0; }
   .opt { padding: 5px 10px; font-size: 13px; }
 }
+
+/* ===== Drag Race lobby ===== */
+.drag-lobby { width: min(640px, 94vw); max-height: 94vh; overflow: auto; }
+.drag-lobby .lobby-head { justify-content: space-between; }
+.net-state { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .8; margin: 6px 0; }
+.net-state i { width: 8px; height: 8px; border-radius: 50%; background: #777; }
+.net-state.on i { background: #3fe07a; box-shadow: 0 0 8px #3fe07a; }
+.pl-search { display: flex; gap: 8px; margin: 8px 0; }
+.pl-search input { flex: 1; padding: 9px 12px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.15); color: #fff; font: 600 15px 'Rajdhani', sans-serif; }
+.pl-list { display: grid; gap: 5px; }
+.pl-row { display: grid; grid-template-columns: 12px auto auto 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(255,255,255,.05); border-left: 3px solid var(--mc); }
+.pl-row b { font-family: 'Rajdhani', sans-serif; font-size: 16px; }
+.pl-row small { opacity: .6; }
+.pl-dot { width: 8px; height: 8px; border-radius: 50%; background: #3fe07a; }
+.pl-dot.racing { background: #ffb454; }
+.pl-bot { font-size: 10px; letter-spacing: .1em; padding: 1px 5px; background: rgba(255,255,255,.14); }
+@media (max-height: 460px) { .drag-lobby { padding: 12px 16px; } .pl-row { padding: 3px 10px; } .drag-lobby .lobby-rules { display: none; } }

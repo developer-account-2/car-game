@@ -3,6 +3,7 @@ import { CARS, ratings } from '../vehicle/specs.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
 import { LEVELS, STAR_PAY, unlocked, totalStars } from '../gameplay/career.js';
 import { PAY_SCALE } from '../gameplay/economy.js';
+import { dragNet, validName } from '../net/dragNet.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { QUALITY } from '../config.js';
 
@@ -159,7 +160,7 @@ export class Menus {
     const play = (id) => {
       if (id === 'city') return this.cityLobby();
       if (id === 'mission') return this.missions();
-      if (id === 'drag') return this.comingSoon({ id: 'drag', name: 'Drag Race', color: '#ff3b5c', icon: dragIcon, long: 'Online 1 vs 1 drag races: pick a name, find a player, race. Coming in the online update.' });
+      if (id === 'drag') return this.dragLobby();
       const m = byId(id);
       if (m.track) this.modeLobby(m);
       else if (m.ready) g.startMode(m.id);
@@ -167,6 +168,76 @@ export class Menus {
     };
     this.on(scr, '[data-main]', (el) => play(el.dataset.main));
     this.on(scr, '[data-mode]', (el) => play(el.dataset.mode));
+  }
+
+  // ---------------- Drag Race lobby ----------------
+  async dragLobby(query = '') {
+    const g = this.game;
+    const net = dragNet();
+    if (!net.name) return this.dragName();
+    const players = query ? await net.search(query) : await net.listPlayers();
+    const rows = players.map((p) => `
+      <div class="pl-row">
+        <span class="pl-dot ${p.status}"></span>
+        <b>${esc(p.name)}</b>${p.bot ? '<span class="pl-bot">BOT</span>' : ''}
+        <small>${esc(p.car || '')}${p.et ? ` • ${p.et.toFixed(1)} s` : ''}</small>
+        <button class="btn small primary" data-race="${esc(p.id)}">Race</button>
+      </div>`).join('');
+    const scr = this.mount('lobby', `
+      <div class="panel glass lobby drag-lobby" style="--mc:#ff3b5c">
+        <div class="lobby-head">
+          <div><div class="kicker">1 vs 1 • quarter mile</div><h2>Drag Race</h2></div>
+          <button class="d2-car" data-a="name"><span class="d2-k">RACING AS</span><b>${esc(net.name)}</b><small>change</small></button>
+        </div>
+        <div class="net-state ${net.online ? 'on' : ''}"><i></i>${net.online ? 'Online' : 'Offline: online players arrive with the server update. Practice against bots now.'}</div>
+        <div class="pl-search"><input type="search" placeholder="Search player name" value="${esc(query)}" maxlength="16" data-q><button class="btn small" data-a="find">Search</button></div>
+        <div class="pl-list">${rows || '<div class="kicker">No players found</div>'}</div>
+        <ul class="lobby-rules"><li>Launch on green: throttle before it is a red light and you lose</li><li>Your car vs theirs, same strip, best ET wins</li></ul>
+        <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" data-a="back">Back</button></div>
+      </div>`);
+    const q = scr.querySelector('[data-q]');
+    this.on(scr, '[data-a=find]', () => this.dragLobby(q.value.trim()));
+    q.addEventListener('keydown', (e) => e.key === 'Enter' && this.dragLobby(q.value.trim()));
+    this.on(scr, '[data-a=name]', () => this.dragName());
+    this.on(scr, '[data-a=back]', () => this.title());
+    this.on(scr, '[data-race]', async (el) => {
+      try {
+        const match = await net.challenge(el.dataset.race, g.save.car);
+        g.enterTrack('drag', { title: 'Drag Race', match, net });
+      } catch (e) {
+        g.hud && g.hud.toast(e.message || 'Could not start the race', 'bad');
+      }
+    });
+  }
+
+  dragName() {
+    const net = dragNet();
+    const scr = this.mount('lobby', `
+      <div class="panel glass lobby drag-lobby" style="--mc:#ff3b5c">
+        <div class="kicker">Drag Race</div>
+        <h2>Pick your racer name</h2>
+        <p class="blurb">Other players see and search this name. No account needed.</p>
+        <div class="pl-search"><input type="text" placeholder="3-16 letters, numbers or _" value="${esc(net.name)}" maxlength="16" data-n><button class="btn primary" data-a="ok">Save</button></div>
+        <div class="kicker" data-err></div>
+        <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" data-a="back">Back</button></div>
+      </div>`);
+    const inp = scr.querySelector('[data-n]');
+    const err = scr.querySelector('[data-err]');
+    const save = async () => {
+      if (!validName(inp.value)) {
+        err.textContent = 'Use 3-16 letters, numbers or _';
+        return;
+      }
+      try {
+        await net.setName(inp.value);
+        this.dragLobby();
+      } catch (e) {
+        err.textContent = e.message;
+      }
+    };
+    this.on(scr, '[data-a=ok]', save);
+    inp.addEventListener('keydown', (e) => e.key === 'Enter' && save());
+    this.on(scr, '[data-a=back]', () => (net.name ? this.dragLobby() : this.title()));
   }
 
   // ---------------- City Drive lobby ----------------
