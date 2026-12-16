@@ -3,7 +3,7 @@ import { CARS, ratings } from '../vehicle/specs.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
 import { LEVELS, STAR_PAY, unlocked, totalStars } from '../gameplay/career.js';
 import { PAY_SCALE } from '../gameplay/economy.js';
-import { dragNet, validName } from '../net/dragNet.js';
+import { dragNet, validName, setDragNetFactory } from '../net/dragNet.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { QUALITY } from '../config.js';
 
@@ -173,8 +173,18 @@ export class Menus {
   // ---------------- Drag Race lobby ----------------
   async dragLobby(query = '') {
     const g = this.game;
-    const net = dragNet();
+    let net = dragNet();
+    if (!net.uid && net.online === false && net.readyP) this.loading('Connecting...');
+    await net.ready();
+    if (net.error) {
+      // No connection: practise against the bots offline.
+      setDragNetFactory(null);
+      net = dragNet();
+    }
     if (!net.name) return this.dragName();
+    const carName = (CARS.find((c) => c.id === g.save.car) || CARS[0]).name;
+    if (net.setStatus) net.setStatus('idle', carName);
+    net.onChallenge((offer) => this.dragIncoming(offer));
     const players = query ? await net.search(query) : await net.listPlayers();
     const rows = players.map((p) => `
       <div class="pl-row">
@@ -189,9 +199,10 @@ export class Menus {
           <div><div class="kicker">1 vs 1 • quarter mile</div><h2>Drag Race</h2></div>
           <button class="d2-car" data-a="name"><span class="d2-k">RACING AS</span><b>${esc(net.name)}</b><small>change</small></button>
         </div>
-        <div class="net-state ${net.online ? 'on' : ''}"><i></i>${net.online ? 'Online' : 'Offline: online players arrive with the server update. Practice against bots now.'}</div>
+        <div class="net-state ${net.online ? 'on' : ''}"><i></i>${net.online ? `Online \u2022 ${players.filter((p) => !p.bot && p.status !== 'offline').length} players here` : 'Offline: no connection. Practice against bots.'}</div>
         <div class="pl-search"><input type="search" placeholder="Search player name" value="${esc(query)}" maxlength="16" data-q><button class="btn small" data-a="find">Search</button></div>
         <div class="pl-list">${rows || '<div class="kicker">No players found</div>'}</div>
+        ${net.online ? '<button class="btn small" data-a="refresh" style="margin-top:6px">Refresh</button>' : ''}
         <ul class="lobby-rules"><li>Launch on green: throttle before it is a red light and you lose</li><li>Your car vs theirs, same strip, best ET wins</li></ul>
         <div style="margin-top:10px;display:flex;justify-content:flex-end"><button class="btn" data-a="back">Back</button></div>
       </div>`);
@@ -199,15 +210,66 @@ export class Menus {
     this.on(scr, '[data-a=find]', () => this.dragLobby(q.value.trim()));
     q.addEventListener('keydown', (e) => e.key === 'Enter' && this.dragLobby(q.value.trim()));
     this.on(scr, '[data-a=name]', () => this.dragName());
-    this.on(scr, '[data-a=back]', () => this.title());
+    this.on(scr, '[data-a=refresh]', () => this.dragLobby(q.value.trim()));
+    this.on(scr, '[data-a=back]', () => {
+      net.onChallenge(() => {});
+      this.title();
+    });
     this.on(scr, '[data-race]', async (el) => {
+      const p = players.find((x) => x.id === el.dataset.race);
       try {
-        const match = await net.challenge(el.dataset.race, g.save.car);
+        const match = await net.challenge(el.dataset.race, carName, (other) => this.dragWaiting(other || p));
         g.enterTrack('drag', { title: 'Drag Race', match, net });
       } catch (e) {
-        g.hud && g.hud.toast(e.message || 'Could not start the race', 'bad');
+        this.dragLobby();
+        this.dragNotice(e.message || 'Could not start the race');
       }
     });
+  }
+
+  dragWaiting(p) {
+    const net = dragNet();
+    const scr = this.mount('lobby', `
+      <div class="panel glass lobby drag-lobby" style="--mc:#ff3b5c">
+        <div class="kicker">Challenge sent</div>
+        <h2>Waiting for ${esc(p ? p.name : 'player')}</h2>
+        <div class="spinner"></div>
+        <p class="blurb">They have 30 seconds to accept.</p>
+        <div style="display:flex;justify-content:flex-end"><button class="btn" data-a="cancel">Cancel</button></div>
+      </div>`);
+    this.on(scr, '[data-a=cancel]', () => net.cancelWait && net.cancelWait());
+  }
+
+  dragIncoming(offer) {
+    const g = this.game;
+    const carName = (CARS.find((c) => c.id === g.save.car) || CARS[0]).name;
+    const scr = this.mount('lobby', `
+      <div class="panel glass lobby drag-lobby" style="--mc:#ff3b5c">
+        <div class="kicker">Challenge!</div>
+        <h2>${esc(offer.from.name)} wants to race</h2>
+        <p class="blurb">Their car: <b>${esc(offer.from.car || '?')}</b>. Yours: <b>${esc(carName)}</b>. Quarter mile, best ET wins.</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end">
+          <button class="btn" data-a="no">Decline</button>
+          <button class="btn primary" data-a="yes">Accept</button>
+        </div>
+      </div>`);
+    this.on(scr, '[data-a=no]', () => {
+      offer.decline();
+      this.dragLobby();
+    });
+    this.on(scr, '[data-a=yes]', async () => {
+      try {
+        const match = await offer.accept(carName);
+        g.enterTrack('drag', { title: 'Drag Race', match, net: dragNet() });
+      } catch (e) {
+        this.dragLobby();
+        this.dragNotice(e.message || 'Challenge expired');
+      }
+    });
+  }
+
+  dragNotice(text) {
+    if (this.game.hud) this.game.hud.toast(text, 'bad');
   }
 
   dragName() {
@@ -431,7 +493,12 @@ export class Menus {
           <button class="btn primary" data-a="retry">Retry</button>
         </div>
       </div>`, 'clear');
-    this.on(scr, '[data-a=retry]', () => g.restartTrack());
+    this.on(scr, '[data-a=retry]', () => {
+      if (r.retry === 'lobby') {
+        g.toTitle();
+        this.dragLobby();
+      } else g.restartTrack();
+    });
     this.on(scr, '[data-a=dash]', () => g.toTitle());
   }
 

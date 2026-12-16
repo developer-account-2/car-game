@@ -72,6 +72,10 @@ export class OfflineDragNet {
     this.name = (storage && storage.getItem(KEY)) || '';
   }
 
+  ready() {
+    return Promise.resolve();
+  }
+
   async setName(name) {
     const n = String(name || '').trim();
     if (!validName(n)) throw new Error('3-16 letters, numbers or _');
@@ -107,8 +111,20 @@ export class OfflineDragNet {
 }
 
 let net = null;
-/** The active DragNet (Supabase once configured, otherwise offline). */
+let factory = null;
+/** Install the online implementation (main.js does this when configured). */
+export function setDragNetFactory(fn) {
+  factory = fn;
+  net = null;
+}
+/** The active DragNet (Supabase when configured, otherwise offline). */
 export function dragNet() {
-  if (!net) net = new OfflineDragNet();
+  if (!net) {
+    try {
+      net = factory ? factory() : new OfflineDragNet();
+    } catch (e) {
+      net = new OfflineDragNet();
+    }
+  }
   return net;
 }

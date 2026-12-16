@@ -27,6 +27,11 @@ import { AudioSystem } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Jobs, JOB_TYPES } from './gameplay/jobs.js';
 import { LEVELS, CareerRun } from './gameplay/career.js';
+import { setDragNetFactory } from './net/dragNet.js';
+import { SupabaseDragNet } from './net/supabaseNet.js';
+import { SUPABASE } from './net/config.js';
+
+if (SUPABASE.url && SUPABASE.key) setDragNetFactory(() => new SupabaseDragNet(SUPABASE));
 import { findRoute } from './gameplay/route.js';
 import { Discovery, Style, SpeedTraps, SPEED_TRAPS, POSTCARDS, HillClimb } from './gameplay/discovery.js';
 import { Marker, BayMarker } from './gameplay/markers.js';

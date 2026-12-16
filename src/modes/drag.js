@@ -239,7 +239,13 @@ export class DragMode extends TrackMode {
     this.overT = 0;
     this.bot = this.opp.bot ? new BotRun(this.opp) : null;
     this.lastBeep = 99;
+    this.sentFinal = false;
     this.lightTree(0, false, false);
+    // Online: both phones go green at the server's start time.
+    if (!this.bot && this.match && this.match.startAt) {
+      this.t = Math.min(-1.6, (Date.now() - this.match.startAt) / 1000);
+      if (this.net.setStatus) this.net.setStatus('racing');
+    }
     if (!this.bot && this.match) {
       this.net.onProgress(this.match.matchId, (s) => {
         this.oppSample = s;
@@ -281,12 +287,15 @@ export class DragMode extends TrackMode {
     }
     const d = STRIP.stage - p.z;
     this.slip.update(t, d, p.speed, thr);
-    if (t >= 0 && this.match && !this.bot) this.net.sendProgress(this.match.matchId, { t, d, v: p.speed });
+    if (t >= 0 && this.match && !this.bot && !this.sentFinal) {
+      this.net.sendProgress(this.match.matchId, { t, d, v: p.speed });
+      if (d > STRIP.quarter + 20) this.sentFinal = true;
+    }
     // Opponent.
     if (this.bot) this.oppSample = this.bot.at(Math.max(0, t));
     const od = this.oppSample.d;
     if (this.oppEt === null && od >= STRIP.quarter) {
-      this.oppEt = this.bot ? findEt(this.bot) : this.oppSample.t;
+      this.oppEt = this.bot ? findEt(this.bot) : this.oppSample.t - (this.oppSample.d - STRIP.quarter) / Math.max(1, this.oppSample.v);
       this.oppTrap = this.oppSample.v * 3.6;
     }
     this.placeOpp(Math.min(od, STRIP.length - 40));
@@ -337,6 +346,7 @@ export class DragMode extends TrackMode {
         [`${this.opp.name} ET`, f(this.oppEt)],
       ],
       cash: this.cash,
+      retry: this.bot ? 'track' : 'lobby',
       record: { key: 'drag', time: s.jump ? null : s.et },
     };
   }
