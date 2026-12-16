@@ -113,9 +113,18 @@ export class OfflineDragNet {
 let net = null;
 let factory = null;
 /** Install the online implementation (main.js does this when configured). */
+let onlineFactory = null;
 export function setDragNetFactory(fn) {
+  if (fn) onlineFactory = fn;
   factory = fn;
   net = null;
+}
+/** After an offline fallback, try the online backend again (next lobby visit). */
+export function retryOnline() {
+  if (onlineFactory && factory !== onlineFactory) {
+    factory = onlineFactory;
+    net = null;
+  }
 }
 /** The active DragNet (Supabase when configured, otherwise offline). */
 export function dragNet() {

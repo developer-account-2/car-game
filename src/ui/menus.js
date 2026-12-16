@@ -4,7 +4,7 @@ import { CARS, ratings } from '../vehicle/specs.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
 import { LEVELS, STAR_PAY, unlocked, totalStars } from '../gameplay/career.js';
 import { PAY_SCALE } from '../gameplay/economy.js';
-import { dragNet, validName, setDragNetFactory } from '../net/dragNet.js';
+import { dragNet, validName, setDragNetFactory, retryOnline } from '../net/dragNet.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { QUALITY } from '../config.js';
 
@@ -174,6 +174,7 @@ export class Menus {
   // ---------------- Drag Race lobby ----------------
   async dragLobby(query = '') {
     const g = this.game;
+    retryOnline();
     let net = dragNet();
     if (!net.uid && net.online === false && net.readyP) this.loading('Connecting...');
     await net.ready();
