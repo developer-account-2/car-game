@@ -109,12 +109,18 @@ export class AudioSystem {
     comp.ratio.value = 4;
     // Make-up gain after the compressor: phone speakers need a hot mix.
     const makeup = ctx.createGain();
-    makeup.gain.value = 1.5;
+    makeup.gain.value = 1.25;
     const tame = ctx.createBiquadFilter();
     tame.type = 'lowpass';
     tame.frequency.value = 7000;
     tame.Q.value = 0.5;
-    this.master.connect(comp).connect(makeup).connect(tame).connect(ctx.destination);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    this.master.connect(comp).connect(makeup).connect(tame).connect(limiter).connect(ctx.destination);
     this.sfxBus = ctx.createGain();
     this.sfxBus.gain.value = this.volume.sfx;
     this.sfxBus.connect(this.master);
@@ -195,7 +201,7 @@ export class AudioSystem {
   // sound like a real car; the synthesised engine is only a fallback.
   async loadEngineSamples() {
     this.samples = {};
-    const names = ['v8_low', 'v8_high', 'i4'];
+    const names = ['v8_low', 'v8_high', 'i4', 'i4_low'];
     await Promise.all(names.map(async (n) => {
       try {
         const res = await fetch(`sounds/${n}.wav`);
@@ -212,6 +218,7 @@ export class AudioSystem {
   sampleSet(snd) {
     const S = this.samples || {};
     if (snd.cyl >= 8 && S.v8_low && S.v8_high) return { low: S.v8_low, high: S.v8_high, ratio: 2.17 };
+    if (S.i4 && S.i4_low) return { low: S.i4_low, high: S.i4, ratio: 2.2 };
     if (S.i4) return { low: S.i4, high: S.i4, ratio: 1 };
     return null;
   }
@@ -468,15 +475,18 @@ export class AudioSystem {
     const load = clamp(p.load, 0, 1);
     // Pitch relative to the idle recording; each car's own character via snd.pitch.
     const tone = clamp(snd.pitch / 0.85, 0.8, 1.35);
-    const P = (0.92 + x * 1.75) * tone;
+    const single = e.set.ratio === 1;
+    // A single high-rpm recording plays slower at idle; the V8 pair starts at
+    // its idle recording. Rates stay within ~0.5x-2x of the original.
+    const P = single ? (0.55 + x * 0.65) * tone : (0.92 + x * 1.75) * tone;
     let cut = 1;
     if (p.limiter) cut = Math.sin(t * 70) > 0 ? 1 : 0.4;
     const [lo, hi] = e.layers;
-    lo.src.playbackRate.setTargetAtTime(P, t, 0.03);
-    hi.src.playbackRate.setTargetAtTime(P / e.set.ratio, t, 0.03);
+    lo.src.playbackRate.setTargetAtTime(Math.min(single ? 1.5 : 2.1, P), t, 0.03);
+    hi.src.playbackRate.setTargetAtTime(clamp(P / e.set.ratio, 0.5, 1.45), t, 0.03);
     // Equal-power crossfade from the idle loop to the high-rpm loop.
     const mix = e.set.ratio === 1 ? 0 : clamp((x - 0.12) / 0.55, 0, 1);
-    const level = (0.55 + 0.45 * load) * (0.6 + 0.4 * x) * cut;
+    const level = 0.85 * (0.55 + 0.45 * load) * (0.6 + 0.4 * x) * cut;
     lo.g.gain.setTargetAtTime(Math.cos(mix * Math.PI / 2) * level, t, 0.04);
     hi.g.gain.setTargetAtTime(Math.sin(mix * Math.PI / 2) * level, t, 0.04);
     // Off throttle the exhaust note goes muffled; on load it opens up.
