@@ -1,0 +1,5 @@
+www/
+out/
+Payload/
+*.ipa
+*.xcodeproj/

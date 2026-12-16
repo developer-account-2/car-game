@@ -1,0 +1,39 @@
+# XcodeGen spec: `xcodegen generate` in ios/ creates SolaceBay.xcodeproj.
+# www/ is the web build (dist/) copied in by the CI workflow.
+name: SolaceBay
+options:
+  bundleIdPrefix: com.solacebay
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  SolaceBay:
+    type: application
+    platform: iOS
+    sources:
+      - path: SolaceBay
+      - path: www
+        type: folder
+        buildPhase: resources
+    info:
+      path: SolaceBay/Info.plist
+      properties:
+        CFBundleDisplayName: Solace Bay
+        CFBundleShortVersionString: "1.4.0"
+        CFBundleVersion: "5"
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.solacebay.drive
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
