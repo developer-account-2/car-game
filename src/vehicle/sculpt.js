@@ -180,7 +180,8 @@ export function sculptCar(body, dims, opts = {}) {
   };
 
   // Subdivide the control polygon with Catmull-Rom (per-segment sample counts).
-  const SEG = lod ? [1, 1, 2, 2, 2, 1, 2, 2, 2] : [2, 2, 3, 3, 3, 2, 3, 3, 3];
+  // Player cars get a dense profile so the body reads as smooth curves, not facets.
+  const SEG = lod ? [1, 1, 2, 2, 2, 1, 2, 2, 2] : [3, 3, 5, 5, 5, 2, 4, 5, 5];
   const halfCurve = (pts) => {
     const out = [];
     const segOf = [];
@@ -208,7 +209,7 @@ export function sculptCar(body, dims, opts = {}) {
 
   // ---- stations: denser at the ends and around the arches ----
   const ts = new Set();
-  const nBase = lod ? 26 : 56;
+  const nBase = lod ? 26 : 96;
   for (let i = 0; i <= nBase; i++) ts.add(+(i / nBase).toFixed(4));
   for (let i = 1; i <= (lod ? 3 : 6); i++) {
     ts.add(+(0.06 * (i / 7) ** 1.5).toFixed(4));

@@ -19,7 +19,7 @@ export const QUALITY = {
     propNear: 170,
     traffic: 14,
     pedestrians: 18,
-    antialias: false,
+    antialias: true,
     clouds: false,
     reflections: false,
   },
@@ -88,7 +88,8 @@ export function presetFor(name, nav = typeof navigator !== 'undefined' ? navigat
   if (name === 'high') {
     // Sharpness first (crisp like a native mobile game); pay for it with a
     // smaller shadow map and no post-AA instead of a blurry upscale.
-    q.msaa = 0;
+    // Tile-based phone GPUs resolve MSAA almost for free: smooth edges.
+    q.msaa = 4;
     q.maxPixelRatio = 2;
     q.minPixelRatio = 1.5;
     q.shadowMapSize = 1024;

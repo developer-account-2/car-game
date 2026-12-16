@@ -306,10 +306,12 @@ export function buildPlayerCar(spec, color, envMap, opts = {}) {
 /** PBR materials for sculpted cars (clear-coat paint on every car). */
 export function sculptMaterials(envMap, color, { clearcoat = true } = {}) {
   const Paint = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
-  const paint = new Paint({ color, metalness: 0.55, roughness: 0.32, envMap, envMapIntensity: 1.35 });
+  // Real car paint: a mostly dielectric base coat under a glossy clear coat.
+  // (High metalness turned light colours into liquid chrome.)
+  const paint = new Paint({ color, metalness: clearcoat ? 0.18 : 0.3, roughness: clearcoat ? 0.42 : 0.3, envMap, envMapIntensity: 1.0 });
   if (clearcoat) {
     paint.clearcoat = 1;
-    paint.clearcoatRoughness = 0.05;
+    paint.clearcoatRoughness = 0.07;
   }
   return {
     paint,
@@ -333,8 +335,8 @@ function buildSculptedPlayerCar(spec, color, envMap, opts = {}) {
   if (st.caliper) mats.caliper.color.setHex(st.caliper);
   if (st.rim === 'beadlock' || st.rim === 'steel') mats.rim.color.setHex(0x2a2c30);
   if (spec.premium) {
-    mats.paint.metalness = 0.68;
-    mats.paint.roughness = 0.24;
+    mats.paint.metalness = 0.4; // metallic flake
+    mats.paint.roughness = 0.3;
   }
   const root = new THREE.Group();
   const body = new THREE.Group(); // pitches/rolls on suspension

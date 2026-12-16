@@ -1,6 +1,7 @@
 // Solace Bay - entry point, game state machine and main loop.
 import * as THREE from 'three';
-import { presetFor, guessQuality, DAY_LENGTH } from './config.js';
+import { presetFor, DAY_LENGTH } from './config.js';
+import { detectDevice, clampTier } from './core/device.js';
 import { loadSave, writeSave, resetSave } from './core/save.js';
 import { Input } from './core/input.js';
 import { Perf } from './core/perf.js';
@@ -65,8 +66,13 @@ export const CITY_TRAFFIC = { light: 0.45, normal: 0.8, heavy: 1 };
 class Game {
   constructor() {
     this.save = loadSave();
-    this.qualityName = this.save.settings.quality || guessQuality();
-    this.quality = presetFor(this.qualityName);
+    // Detect the phone once: its tier is the ceiling (higher presets are
+    // locked), and the render scale is the sharpest this GPU can sustain.
+    this.device = detectDevice();
+    this.qualityName = clampTier(this.save.settings.quality, this.device.tier);
+    this.quality = { ...presetFor(this.qualityName) };
+    this.quality.maxPixelRatio = this.device.scaleCap;
+    this.quality.minPixelRatio = Math.max(1, Math.min(this.quality.minPixelRatio, this.device.scaleCap));
     this.isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     const canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality.antialias, powerPreference: 'high-performance', stencil: false });

@@ -109,8 +109,12 @@ export class AudioSystem {
     comp.ratio.value = 4;
     // Make-up gain after the compressor: phone speakers need a hot mix.
     const makeup = ctx.createGain();
-    makeup.gain.value = 2.2;
-    this.master.connect(comp).connect(makeup).connect(ctx.destination);
+    makeup.gain.value = 1.5;
+    const tame = ctx.createBiquadFilter();
+    tame.type = 'lowpass';
+    tame.frequency.value = 7000;
+    tame.Q.value = 0.5;
+    this.master.connect(comp).connect(makeup).connect(tame).connect(ctx.destination);
     this.sfxBus = ctx.createGain();
     this.sfxBus.gain.value = this.volume.sfx;
     this.sfxBus.connect(this.master);
@@ -121,6 +125,7 @@ export class AudioSystem {
     this.pink = makeNoiseBuffer(ctx, 3, 'pink');
     this.brown = makeNoiseBuffer(ctx, 3, 'brown');
     this.buildContinuous();
+    this.loadEngineSamples();
     this.ready = true;
   }
 
@@ -186,6 +191,31 @@ export class AudioSystem {
     this.squealTone = { osc, g: og };
   }
 
+  // Recorded engine loops (steady rpm). Crossfaded and pitched by rpm, they
+  // sound like a real car; the synthesised engine is only a fallback.
+  async loadEngineSamples() {
+    this.samples = {};
+    const names = ['v8_low', 'v8_high', 'i4'];
+    await Promise.all(names.map(async (n) => {
+      try {
+        const res = await fetch(`sounds/${n}.wav`);
+        const buf = await res.arrayBuffer();
+        this.samples[n] = await new Promise((ok, fail) => this.ctx.decodeAudioData(buf, ok, fail));
+      } catch (err) {
+        /* offline or unsupported: keep the synth engine */
+      }
+    }));
+    // Rebuild the current engine with the recordings once they arrive.
+    if (this.engine && !this.engine.sampled && !this.engine.spec.electric) this.setEngine(this.engine.spec);
+  }
+
+  sampleSet(snd) {
+    const S = this.samples || {};
+    if (snd.cyl >= 8 && S.v8_low && S.v8_high) return { low: S.v8_low, high: S.v8_high, ratio: 2.17 };
+    if (S.i4) return { low: S.i4, high: S.i4, ratio: 1 };
+    return null;
+  }
+
   // ---------------- engine ----------------
   setEngine(spec) {
     if (!this.ready) {
@@ -218,6 +248,33 @@ export class AudioSystem {
       f.frequency.value = 3000;
       e.buzz.g.disconnect();
       e.buzz.g.connect(f).connect(out);
+    } else if (this.sampleSet(snd)) {
+      const set = this.sampleSet(snd);
+      e.sampled = true;
+      e.set = set;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = 0.7;
+      filter.connect(out);
+      e.filter = filter;
+      for (const buf of [set.low, set.high]) {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        src.connect(g).connect(filter);
+        // Random start so two cars never phase together.
+        src.start(0, Math.random() * buf.duration);
+        e.layers.push({ src, g });
+      }
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      const sg = ctx.createGain();
+      sg.gain.value = 0;
+      sub.connect(sg).connect(out);
+      sub.start();
+      e.sub = { o: sub, g: sg };
     } else {
       const shaper = ctx.createWaveShaper();
       shaper.curve = distortionCurve(snd.rough * 0.6 + 0.05);
@@ -349,9 +406,9 @@ export class AudioSystem {
     e.out.gain.setTargetAtTime(on ? 0.8 : 0, t, on ? 0.08 : 0.25);
     if (spec.electric) {
       const motor = Math.abs(p.rpm);
-      const f1 = 60 + motor * 0.11;
+      const f1 = Math.min(900, 60 + motor * 0.06);
       e.whine1.o.frequency.setTargetAtTime(f1, t, 0.03);
-      e.whine2.o.frequency.setTargetAtTime(f1 * 2.76, t, 0.03);
+      e.whine2.o.frequency.setTargetAtTime(Math.min(1800, f1 * 2), t, 0.03);
       e.buzz.o.frequency.setTargetAtTime(f1 * 0.5 + 30, t, 0.03);
       const load = 0.3 + p.load * 0.7;
       e.whine1.g.gain.setTargetAtTime(0.12 * load + 0.02, t, 0.05);
@@ -360,6 +417,10 @@ export class AudioSystem {
       return;
     }
     let rpm = Math.max(p.rpm, spec.idle * 0.9);
+    if (e.sampled) {
+      this.updateSampledEngine(e, p, rpm, t);
+      return;
+    }
     // Idle wobble and limiter stutter.
     if (rpm < spec.idle * 1.2) rpm *= 1 + Math.sin(this.ctx.currentTime * 7.3) * 0.012;
     let limiterCut = 1;
@@ -372,7 +433,7 @@ export class AudioSystem {
     const loudness = 0.35 + 0.65 * clamp(rpm / spec.redline, 0, 1);
     e.layers[0].g.gain.setTargetAtTime((0.75 - load * 0.35) * loudness * limiterCut, t, 0.04);
     e.layers[1].g.gain.setTargetAtTime(load * 0.75 * loudness * limiterCut, t, 0.04);
-    e.filter.frequency.setTargetAtTime(500 + rpm * 0.45 + load * 2600, t, 0.05);
+    e.filter.frequency.setTargetAtTime(Math.min(3800, 400 + rpm * 0.3 + load * 1600), t, 0.05);
     const firing = (rpm / 60) * (spec.sound.cyl / 2);
     e.sub.o.frequency.setTargetAtTime(firing / 2, t, 0.03);
     e.sub.g.gain.setTargetAtTime(spec.sound.bass * 0.22 * (0.5 + load * 0.5), t, 0.05);
@@ -386,7 +447,7 @@ export class AudioSystem {
       h.mg.gain.setTargetAtTime(0.035 * load * clamp(p.speed / 30, 0.2, 1), t, 0.08);
     }
     if (e.turbo) {
-      e.turbo.o.frequency.setTargetAtTime(900 + rpm * 0.5, t, 0.1);
+      e.turbo.o.frequency.setTargetAtTime(Math.min(2200, 700 + rpm * 0.2), t, 0.1);
       e.turbo.g.gain.setTargetAtTime(spec.sound.whine * 0.03 * load * clamp(rpm / spec.redline, 0, 1), t, 0.1);
     }
     // Shift: brief dip + optional pop.
@@ -398,6 +459,38 @@ export class AudioSystem {
     }
     // Lift-off crackle at high rpm.
     if (load < 0.05 && rpm > spec.peakRpm && Math.random() < spec.sound.pop * dt * 6) this.pop(0.25);
+  }
+
+  updateSampledEngine(e, p, rpm, t) {
+    const spec = e.spec;
+    const snd = spec.sound;
+    const x = clamp((rpm - spec.idle) / Math.max(1, spec.redline - spec.idle), 0, 1);
+    const load = clamp(p.load, 0, 1);
+    // Pitch relative to the idle recording; each car's own character via snd.pitch.
+    const tone = clamp(snd.pitch / 0.85, 0.8, 1.35);
+    const P = (0.92 + x * 1.75) * tone;
+    let cut = 1;
+    if (p.limiter) cut = Math.sin(t * 70) > 0 ? 1 : 0.4;
+    const [lo, hi] = e.layers;
+    lo.src.playbackRate.setTargetAtTime(P, t, 0.03);
+    hi.src.playbackRate.setTargetAtTime(P / e.set.ratio, t, 0.03);
+    // Equal-power crossfade from the idle loop to the high-rpm loop.
+    const mix = e.set.ratio === 1 ? 0 : clamp((x - 0.12) / 0.55, 0, 1);
+    const level = (0.55 + 0.45 * load) * (0.6 + 0.4 * x) * cut;
+    lo.g.gain.setTargetAtTime(Math.cos(mix * Math.PI / 2) * level, t, 0.04);
+    hi.g.gain.setTargetAtTime(Math.sin(mix * Math.PI / 2) * level, t, 0.04);
+    // Off throttle the exhaust note goes muffled; on load it opens up.
+    e.filter.frequency.setTargetAtTime(900 + load * 3200 + x * 1400, t, 0.06);
+    const firing = (rpm / 60) * (Math.max(4, snd.cyl) / 2);
+    e.sub.o.frequency.setTargetAtTime(Math.min(140, firing / 2), t, 0.03);
+    e.sub.g.gain.setTargetAtTime(snd.bass * 0.1 * (0.4 + load * 0.6), t, 0.05);
+    if (p.shiftEvent > 0) {
+      e.out.gain.cancelScheduledValues(t);
+      e.out.gain.setValueAtTime(0.45, t);
+      e.out.gain.setTargetAtTime(0.8, t + 0.1, 0.06);
+      if (snd.pop > 0.3 && Math.random() < snd.pop) this.pop(0.4);
+    }
+    if (load < 0.05 && rpm > spec.peakRpm && Math.random() < snd.pop * 0.02) this.pop(0.2);
   }
 
   // ---------------- nitro ----------------
@@ -789,8 +882,8 @@ export class AudioSystem {
     const rough = s.surface === 'grass' || s.surface === 'sand' ? 1 : s.surface === 'curb' ? 0.4 : 0.06;
     this.rumble.g.gain.setTargetAtTime(clamp(sp / 25, 0, 1) * 0.35 * rough + clamp(sp / 40, 0, 1) * 0.05, t, 0.1);
     const sq = clamp(s.skid, 0, 1) * clamp(sp / 8, 0, 1) * (s.surface === 'asphalt' || s.surface === 'curb' ? 1 : 0.15);
-    this.squeal.g.gain.setTargetAtTime(sq * 0.22, t, 0.04);
-    this.squealTone.g.gain.setTargetAtTime(sq * 0.045, t, 0.04);
+    this.squeal.g.gain.setTargetAtTime(sq * 0.13, t, 0.04);
+    this.squealTone.g.gain.setTargetAtTime(sq * 0.025, t, 0.04);
     this.squealTone.osc.frequency.setTargetAtTime(900 + sq * 300, t, 0.05);
     const wavesV = clamp(1 - s.beachDist / 160, 0, 1);
     const swell = 0.5 + 0.5 * Math.sin(t * 0.45) * Math.sin(t * 0.17 + 1);
