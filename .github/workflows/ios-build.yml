@@ -1,0 +1,64 @@
+name: iOS build (unsigned IPA)
+
+# Builds the Capacitor iOS app with code signing disabled and packages it as
+# an unsigned .ipa (Payload/App.app zipped). Download it from this run's
+# Artifacts, then sideload with Sideloadly / AltStore, which sign it with
+# your own Apple ID.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Art assets live in a pinned GitHub Release archive (see android.yml).
+      - name: Cache processed assets
+        uses: actions/cache@v4
+        with:
+          path: assets/build
+          key: assets-build-${{ hashFiles('assets/mirror.json') }}
+      - name: Restore assets from release mirror
+        run: test -f assets/build/catalog.json || node scripts/assets-mirror.mjs restore
+
+      - name: Build web assets
+        run: npm run build
+      - name: Capacitor sync
+        run: npx cap sync ios
+
+      - name: Compile (code signing disabled)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP=ios/build/Build/Products/Release-iphoneos/App.app
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry SolaceBay-unsigned.ipa Payload
+          ls -la SolaceBay-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SolaceBay-unsigned-ipa
+          path: SolaceBay-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

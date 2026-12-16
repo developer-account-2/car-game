@@ -14,10 +14,13 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "@supabase/supabase-js": "^2.120.1",
     "three": "^0.160.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
