@@ -66,6 +66,17 @@ export class SupabaseDragNet {
     this.track();
   }
 
+  /** Erase this player's online profile, races and anonymous account. */
+  async deleteMyData() {
+    await this.ready();
+    if (!this.uid) return;
+    const r = await this.sb.rpc('delete_my_data');
+    if (r.error) throw new Error(r.error.message);
+    await this.sb.auth.signOut().catch(() => {});
+    this.uid = null;
+    this.name = '';
+  }
+
   async setName(name) {
     const n = String(name || '').trim();
     if (!validName(n)) throw new Error('3-16 letters, numbers or _');

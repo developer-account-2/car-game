@@ -124,6 +124,18 @@ public class MainActivity extends Activity {
         // Served from a virtual https origin (see AssetClient) so fetch(),
         // WebAssembly and workers work - they are blocked on file:// URLs.
         webView.loadUrl(ORIGIN + "/www/index.html");
+        // Android 13+: the system back gesture comes through the dispatcher
+        // (Android 16 with targetSdk 36 no longer calls onBackPressed).
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new android.window.OnBackInvokedCallback() {
+                    @Override
+                    public void onBackInvoked() {
+                        handleBack();
+                    }
+                });
+        }
     }
 
     private void hideSystemUi() {
@@ -163,7 +175,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView == null) { super.onBackPressed(); return; }
+        handleBack();
+    }
+
+    private void handleBack() {
+        if (webView == null) { finish(); return; }
         // Let the game decide: it returns "exit" when the player is on the title screen.
         webView.evaluateJavascript("window.__nativeBack ? window.__nativeBack() : 'exit'", new ValueCallback<String>() {
             @Override

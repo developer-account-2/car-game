@@ -681,3 +681,5 @@ input[type=range] { accent-color: var(--accent); }
 .chip { background: linear-gradient(180deg, color-mix(in srgb, var(--mc) 40%, #232833), color-mix(in srgb, var(--mc) 15%, #1a1e26)); border: 0; box-shadow: 0 3px 0 #0c0e12, inset 0 1px 0 rgba(255,255,255,0.15); }
 .d2-logo b { text-shadow: 0 4px 0 rgba(0,0,0,0.4); }
 .d2-logo span { background: linear-gradient(180deg, #ffe066, #ff9f00); -webkit-background-clip: text; background-clip: text; }
+.privacy-ov { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.7); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; }
+.privacy-ov iframe { width: min(820px, 94vw); flex: 1; border: 0; border-radius: 14px; background: #fff; }

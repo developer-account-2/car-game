@@ -126,6 +126,10 @@ export function retryOnline() {
     net = null;
   }
 }
+/** Forget the active connection (after deleting online data). */
+export function resetNet() {
+  net = null;
+}
 /** The active DragNet (Supabase when configured, otherwise offline). */
 export function dragNet() {
   if (!net) {

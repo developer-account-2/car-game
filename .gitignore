@@ -16,3 +16,8 @@ assets/raw/
 assets/build/
 Payload/
 *.ipa
+
+# Signing keys: never commit
+*.jks
+*.keystore
+upload-keystore*

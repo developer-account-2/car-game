@@ -102,3 +102,14 @@ grant select, insert on public.results to authenticated;
 -- Server clock, so both phones agree on the start time.
 create or replace function public.server_now() returns timestamptz language sql stable as $$ select now() $$;
 grant execute on function public.server_now() to anon, authenticated;
+
+-- Play Store data deletion: a player can erase their own online profile.
+-- Deleting the anonymous auth user cascades to players, challenges, results.
+create or replace function public.delete_my_data() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function public.delete_my_data() from public, anon;
+grant execute on function public.delete_my_data() to authenticated;

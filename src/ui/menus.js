@@ -4,7 +4,7 @@ import { CARS, ratings } from '../vehicle/specs.js';
 import { JOB_TYPES } from '../gameplay/jobs.js';
 import { LEVELS, STAR_PAY, unlocked, totalStars } from '../gameplay/career.js';
 import { PAY_SCALE } from '../gameplay/economy.js';
-import { dragNet, validName, setDragNetFactory, retryOnline } from '../net/dragNet.js';
+import { dragNet, validName, setDragNetFactory, retryOnline, resetNet } from '../net/dragNet.js';
 import { POSTCARDS } from '../gameplay/discovery.js';
 import { QUALITY } from '../config.js';
 
@@ -921,6 +921,8 @@ export class Menus {
         <div class="set-row"><span>Wheel rotation <small class="kicker">how far the wheel turns to full lock: <b data-show="wheelRotation">${s.wheelRotation}°</b></small></span><input type="range" min="90" max="900" step="30" value="${s.wheelRotation}" data-r="wheelRotation" data-unit="°"></div>
         <div class="set-row"><span>Steering wheel size <small class="kicker"><b data-show="wheelSize">${Number(s.wheelSize ?? 1).toFixed(2)}x</b></small></span><input type="range" min="0.7" max="1.5" step="0.05" value="${s.wheelSize ?? 1}" data-r="wheelSize" data-unit="x"></div>
         <div class="set-row"><span>Control layout <small class="kicker">move nitro, handbrake, wheel, pedals anywhere</small></span><div class="seg"><button class="btn" data-a="layout">Move buttons</button></div></div>
+        <div class="set-row"><span>Online data <small class="kicker">drag race name, races and online ID</small></span><div class="seg"><button class="btn" data-a="deldata">Delete my online data</button></div></div>
+        <div class="set-row"><span>Privacy policy</span><div class="seg"><button class="btn" data-a="privacy">Read</button></div></div>
         <div class="set-row"><span>Steering sensitivity <small class="kicker"><b data-show="sensitivity">${Number(s.sensitivity).toFixed(2)}x</b></small></span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity" data-unit="x"></div>
         <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-r="music"></div>
         <div class="set-row"><span>Sound effects</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-r="sfx"></div>
@@ -961,6 +963,30 @@ export class Menus {
         el.dataset.confirm = '1';
         el.textContent = 'Tap again to confirm';
       }
+    });
+    this.on(scr, '[data-a=deldata]', async (el) => {
+      if (!el.dataset.sure) {
+        el.dataset.sure = '1';
+        el.textContent = 'Tap again to delete';
+        return;
+      }
+      el.textContent = 'Deleting...';
+      try {
+        const net = dragNet();
+        if (net.deleteMyData) await net.deleteMyData();
+        resetNet();
+        el.textContent = 'Deleted';
+      } catch (e) {
+        el.textContent = 'Failed - check internet';
+        delete el.dataset.sure;
+      }
+    });
+    this.on(scr, '[data-a=privacy]', () => {
+      const ov = document.createElement('div');
+      ov.className = 'privacy-ov';
+      ov.innerHTML = '<iframe src="privacy.html"></iframe><button class="btn primary">Close</button>';
+      ov.querySelector('button').addEventListener('click', () => ov.remove());
+      document.body.appendChild(ov);
     });
     this.on(scr, '[data-a=layout]', () => {
       this.close();

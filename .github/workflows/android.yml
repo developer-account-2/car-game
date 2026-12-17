@@ -38,6 +38,22 @@ jobs:
       - run: npm test
       - name: Build APK (Gradle-free pipeline, uses the runner's Android SDK)
         run: bash scripts/build-apk.sh
+      - name: Build Play Store bundle (AAB, signed with the upload key)
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          UPLOAD_KEYSTORE_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_B64" ]; then
+            echo "$UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks" UPLOAD_KEY_ALIAS=upload
+          fi
+          SKIP_WEB_BUILD=1 bash scripts/build-aab.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RealCarDriving-aab
+          path: build/*.aab
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: SolaceBay-apk

@@ -122,6 +122,7 @@ def main():
         (os.path.join(ROOT, "android", "res", "drawable-xhdpi", "icon.png"), 96),
         (os.path.join(ROOT, "android", "res", "drawable", "icon.png"), 48),
         (os.path.join(ROOT, "web", "icon.png"), 192),
+        (os.path.join(ROOT, "store", "icon-512.png"), 512),
     ]
     for path, size in targets:
         os.makedirs(os.path.dirname(path), exist_ok=True)

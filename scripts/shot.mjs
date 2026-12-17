@@ -20,7 +20,7 @@ const browser = await chromium.launch({
 });
 const mobile = !!process.env.MOBILE;
 const page = await browser.newPage(mobile
-  ? { viewport: { width: 800, height: 380 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36' }
+  ? { viewport: { width: Number((process.env.VIEW || '800x380').split('x')[0]), height: Number((process.env.VIEW || '800x380').split('x')[1]) }, deviceScaleFactor: Number(process.env.DPR || 1), isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36' }
   : { viewport: { width: Number((process.env.VIEW || '960x540').split('x')[0]), height: Number((process.env.VIEW || '960x540').split('x')[1]) }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => {
