@@ -178,7 +178,8 @@ export class AudioSystem {
     this.rumble = mk(this.brown, 'lowpass', 180, 0.7, 0);
     this.city = mk(this.brown, 'lowpass', 260, 0.4, 0.05);
     this.waves = mk(this.pink, 'lowpass', 700, 0.3, 0);
-    this.rainNoise = mk(this.white, 'highpass', 900, 0.4, 0);
+    // Rain: soft band of pink noise (white high-passed noise sounded like static).
+    this.rainNoise = mk(this.pink, 'bandpass', 1800, 0.5, 0);
     // Squeal: band-passed noise plus a wobbling tone.
     this.squeal = mk(this.white, 'bandpass', 1150, 9, 0);
     const osc = ctx.createOscillator();
@@ -795,7 +796,7 @@ export class AudioSystem {
 
   setRain(v) {
     if (!this.ready) return;
-    this.rainNoise.g.gain.setTargetAtTime(v * 0.09, this.ctx.currentTime, 0.5);
+    this.rainNoise.g.gain.setTargetAtTime(v * 0.045, this.ctx.currentTime, 1.2);
   }
 
   thunder(delay = 0.5) {

@@ -20,6 +20,10 @@ export class Hud {
         <div style="text-align:right"><div class="cash">$0</div><div class="clock">00:00</div></div>
         <div class="icon-btn tap" data-act="pause">&#10073;&#10073;</div>
       </div>
+      <div class="repair hidden tap" data-act="repair">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M22.7 19.3l-6.1-6.1c.6-1.6.3-3.5-1-4.8-1.4-1.4-3.4-1.7-5-1l2.9 2.9-2.1 2.1-2.9-2.9c-.8 1.6-.4 3.6 1 5 1.3 1.3 3.2 1.6 4.8 1l6.1 6.1c.3.3.7.3 1 0l1.3-1.3c.3-.3.3-.8 0-1z"/></svg>
+        <div><b class="rp-cost">REPAIR $0</b><div class="rp-bar"><i></i></div></div>
+      </div>
       <div class="job glass hidden"><div class="label"></div><div class="meta"></div></div>
       <svg class="arrow hidden" viewBox="-20 -20 40 40"><path d="M0 -16 L12 10 L0 4 L-12 10 Z" fill="#ffb454" stroke="#1a1208" stroke-width="2"/></svg>
       <div class="speech"></div>
@@ -46,7 +50,7 @@ export class Hud {
       mini: q('#minimap'), name: q('.st-name'), district: q('.st-district'), cash: q('.cash'), clock: q('.clock'),
       job: q('.job'), jobLabel: q('.job .label'), jobMeta: q('.job .meta'), arrow: q('.arrow'), speech: q('.speech'),
       drift: q('.drift'), timer: q('.climb-timer'), toasts: q('#toasts'), banner: q('.banner'), bannerKicker: q('.banner small'), bannerText: q('.banner span'),
-      radio: q('.radio-tag'), pcCard: q('.pc-card'), lines: q('.speedlines'), modePanel: q('.mode-panel'), topLeft: q('.hud-top-left'), nitroFill: q('.nitro-bar i'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'),
+      radio: q('.radio-tag'), pcCard: q('.pc-card'), lines: q('.speedlines'), modePanel: q('.mode-panel'), topLeft: q('.hud-top-left'), nitroFill: q('.nitro-bar i'), pcName: q('.pc-n'), pcReward: q('.pc-r'), rpm: q('.rpm'), gear: q('.gear'), num: q('.num'), unit: q('.unit'), pause: q('[data-act=pause]'), repair: q('.repair'), rpCost: q('.rp-cost'), rpBar: q('.rp-bar i'),
     };
     this.miniCtx = this.$.mini.getContext('2d');
     // Warm-up: the first minimap draw uploads the whole city image (~0.2 s
@@ -96,6 +100,23 @@ export class Hud {
   setUnits(u) {
     this.units = u;
     this.$.unit.textContent = u === 'mph' ? 'MPH' : 'KM/H';
+  }
+
+  /** Damage 0..100 and the one-tap repair price; hidden while the car is fine. */
+  setDamage(dmg, cost) {
+    const show = dmg >= 6;
+    this.$.repair.classList.toggle('hidden', !show);
+    if (!show) return;
+    const key = Math.round(dmg) + ':' + cost;
+    if (key === this.dmgKey) return;
+    this.dmgKey = key;
+    this.$.rpCost.textContent = `REPAIR $${cost}`;
+    this.$.rpBar.style.width = `${100 - dmg}%`;
+    this.$.rpBar.style.background = dmg > 60 ? '#ff4a3a' : dmg > 30 ? '#ffb454' : '#7be07b';
+  }
+
+  onRepair(fn) {
+    this.$.repair.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); fn(); });
   }
 
   onPause(fn) {

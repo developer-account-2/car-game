@@ -122,6 +122,12 @@ export function buildCityPlan(layout, seed) {
   planBoundary(colliders);
   for (const c of ridgeColliders()) circles.push(c);
 
+  // Clean, Dr-Driving-like streets: keep only a few trees/palms (they cost
+  // the most draw time on phones) and drop the collision circles of the rest.
+  const cut = new Set();
+  props.trees = props.trees.filter((t, i) => (i % 4 === 0) || (cut.add(t.x + ',' + t.z), false));
+  props.palms = props.palms.filter((t, i) => (i % 2 === 0) || (cut.add(t.x + ',' + t.z), false));
+  for (let i = circles.length - 1; i >= 0; i--) if (cut.has(circles[i].x + ',' + circles[i].z)) circles.splice(i, 1);
   return { boxes, roofs, colliders, circles, props, lights, bays };
 }
 

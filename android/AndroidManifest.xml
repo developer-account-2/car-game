@@ -14,7 +14,7 @@
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
     <application
-        android:label="Solace Bay"
+        android:label="Real Car Driving"
         android:icon="@drawable/icon"
         android:hardwareAccelerated="true"
         android:largeHeap="true"

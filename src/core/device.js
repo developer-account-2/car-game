@@ -59,8 +59,8 @@ export function decideDevice({ gpu = '', memory = 4, cores = 4, dpr = 1, shortSi
   else if (memory <= 3 && tier === 'high') tier = 'medium';
   // Sharpest scale the tier can push: render near the panel's own pixel
   // density, capped so a 1440p phone doesn't render 4x the pixels of 720p.
-  const want = { low: 1.35, medium: 1.75, high: 2.25 }[tier];
-  const pixelBudget = { low: 1.1e6, medium: 2.0e6, high: 3.3e6 }[tier];
+  const want = { low: 1.5, medium: 1.85, high: 2.25 }[tier];
+  const pixelBudget = { low: 1.3e6, medium: 2.2e6, high: 3.3e6 }[tier];
   const longSide = shortSide * (mobile ? 2.1 : 1.7);
   const byBudget = Math.sqrt(pixelBudget / Math.max(1, shortSide * longSide));
   const scaleCap = Math.max(1, Math.min(dpr, want, byBudget));

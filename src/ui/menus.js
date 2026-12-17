@@ -132,14 +132,14 @@ export class Menus {
         <span class="dcard-go">PLAY</span>
       </button>`;
     }).join('');
-    const extras = ['offroad', 'drift', 'speed', 'parking'].map((id) => {
+    const extras = ['offroad', 'drift', 'speed'].map((id) => {
       const m = byId(id);
       return `<button class="chip" data-mode="${id}" style="--mc:${m.color}">${m.icon}<span>${esc(m.name)}</span></button>`;
     }).join('');
     const scr = this.mount('title', `
       <div class="dash2">
         <header class="d2-top">
-          <div class="d2-logo"><b>SOLACE</b><span>BAY</span><i>STREET • HIGHWAY • MOUNTAIN</i></div>
+          <div class="d2-logo"><i>REAL CAR DRIVING</i><b>SOLACE</b><span>BAY</span></div>
           <div class="d2-right">
             <button class="d2-car" data-a="garage">
               <span class="d2-k">YOUR CAR</span>
@@ -561,7 +561,7 @@ export class Menus {
     const scr = this.mount('pause', `
       <div class="panel glass">
         <div class="kicker">Paused</div>
-        <h2>Solace Bay</h2>
+        <h2>Real Car Driving: Solace Bay</h2>
         <div class="pause-grid">
           <button class="btn primary" data-a="resume">Resume</button>
           <button class="btn" data-a="jobs">Missions</button>
@@ -828,6 +828,7 @@ export class Menus {
         <button class="btn" data-a="prev">&#9664;</button>
         <span class="kicker">${index + 1} / ${CARS.length}</span>
         <button class="btn" data-a="next">&#9654;</button>
+        <button class="btn" data-a="details">Specs</button>
         <button class="btn" data-a="back">Done</button>
       </div>`, 'garage clear');
     g.previewCar(spec, spec.colors[colorIdx]);
@@ -846,12 +847,59 @@ export class Menus {
     this.on(scr, '[data-a=select]', () => {
       g.selectCar(spec, colorIdx);
       g.garageColor = undefined;
+      g.openDetailsNext = true;
       this.garage(index, from);
     });
     this.on(scr, '[data-a=back]', () => {
       g.garageColor = undefined;
       g.closeGarage(from);
     });
+    this.on(scr, '[data-a=details]', () => this.carDetails(scr, spec, r));
+    if (g.openDetailsNext) { g.openDetailsNext = false; this.carDetails(scr, spec, r); }
+  }
+
+  /** Full spec sheet: slides in, numbers count up, bars fill one by one. */
+  carDetails(scr, spec, r) {
+    const g = this.game;
+    const old = scr.querySelector('.spec-sheet');
+    if (old) old.remove();
+    const d = carFacts(spec, r);
+    const dmg = Math.round((g.save.damage && g.save.damage[spec.id]) || 0);
+    const rows = [
+      ['Engine', d.engine], ['Power', `<b data-n="${d.hp}">0</b> hp`], ['Torque', `<b data-n="${spec.torque}">0</b> Nm`],
+      ['0-100 km/h', `<b data-n="${d.zeroTo100}" data-f="1">0</b> s`], ['Top speed', `<b data-n="${r.topSpeedKmh}">0</b> km/h`],
+      ['Weight', `<b data-n="${spec.mass}">0</b> kg`], ['Drive', d.drive], ['Gearbox', `${spec.gears.length}-speed`],
+      ['Length', `${spec.dims.length.toFixed(2)} m`], ['Width', `${spec.dims.width.toFixed(2)} m`],
+      ['Redline', `<b data-n="${spec.redline}">0</b> rpm`], ['Condition', `<b data-n="${100 - dmg}">0</b> %`],
+    ];
+    const bars = [['Speed', r.speed], ['Acceleration', r.accel], ['Handling', r.handling], ['Braking', r.braking], ['Off-road', spec.offroad || 0.15]];
+    const el = document.createElement('div');
+    el.className = 'spec-sheet';
+    el.innerHTML = `
+      <div class="ss-head">
+        <div><div class="kicker">${esc(spec.maker)} • ${esc(spec.class)}</div><div class="ss-name">${esc(spec.name)}</div></div>
+        <button class="btn small" data-x>&#10005;</button>
+      </div>
+      <div class="ss-blurb">${esc(spec.blurb)}</div>
+      <div class="ss-grid">${rows.map(([k, v], i) => `<div class="ss-row" style="animation-delay:${0.15 + i * 0.04}s"><span>${k}</span><em>${v}</em></div>`).join('')}</div>
+      <div class="ss-bars">${bars.map(([k, v], i) => `<div class="ss-bar"><span>${k}</span><div class="t"><i style="--w:${Math.round(v * 100)}%;animation-delay:${0.4 + i * 0.1}s"></i></div></div>`).join('')}</div>`;
+    scr.appendChild(el);
+    scr.classList.add('specs-open');
+    el.querySelector('[data-x]').addEventListener('pointerdown', (e) => { e.stopPropagation(); el.classList.add('out'); scr.classList.remove('specs-open'); setTimeout(() => el.remove(), 250); });
+    // Count-up numbers.
+    const nums = [...el.querySelectorAll('[data-n]')];
+    const t0 = performance.now();
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / 900);
+      const e = 1 - Math.pow(1 - k, 3);
+      for (const n of nums) {
+        const v = Number(n.dataset.n) * e;
+        n.textContent = n.dataset.f ? v.toFixed(1) : Math.round(v).toLocaleString('en-US');
+      }
+      if (k < 1 && el.isConnected) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    g.audio.ui('whoosh');
   }
 
   // ---------------- settings ----------------
@@ -871,18 +919,19 @@ export class Menus {
         <div class="set-row"><span>Bloom &amp; glow</span>${seg('bloom', [['null', 'Auto'], ['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Steering</span>${seg('steering', [['wheel', 'Wheel'], ['buttons', 'Buttons'], ['tilt', 'Tilt']])}</div>
         <div class="set-row"><span>Wheel rotation <small class="kicker">how far the wheel turns to full lock: <b data-show="wheelRotation">${s.wheelRotation}°</b></small></span><input type="range" min="90" max="900" step="30" value="${s.wheelRotation}" data-r="wheelRotation" data-unit="°"></div>
+        <div class="set-row"><span>Steering wheel size <small class="kicker"><b data-show="wheelSize">${Number(s.wheelSize ?? 1).toFixed(2)}x</b></small></span><input type="range" min="0.7" max="1.5" step="0.05" value="${s.wheelSize ?? 1}" data-r="wheelSize" data-unit="x"></div>
+        <div class="set-row"><span>Control layout <small class="kicker">move nitro, handbrake, wheel, pedals anywhere</small></span><div class="seg"><button class="btn" data-a="layout">Move buttons</button></div></div>
         <div class="set-row"><span>Steering sensitivity <small class="kicker"><b data-show="sensitivity">${Number(s.sensitivity).toFixed(2)}x</b></small></span><input type="range" min="0.5" max="1.5" step="0.05" value="${s.sensitivity}" data-r="sensitivity" data-unit="x"></div>
         <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-r="music"></div>
         <div class="set-row"><span>Sound effects</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-r="sfx"></div>
         <div class="set-row"><span>Speed units</span>${seg('units', [['kmh', 'km/h'], ['mph', 'mph']])}</div>
         <div class="set-row"><span>Time of day</span>${seg('timeFlow', [['true', 'Flowing'], ['false', 'Frozen']])}</div>
         <div class="set-row"><span>Jump to</span><div class="seg"><button class="btn" data-h="7">Dawn</button><button class="btn" data-h="13">Noon</button><button class="btn" data-h="17.6">Golden hour</button><button class="btn" data-h="21.5">Night</button></div></div>
-        <div class="set-row"><span>Weather</span>${seg('weather', [['true', 'Dynamic'], ['false', 'Always clear']])}</div>
         <div class="set-row"><span>Vibration</span>${seg('vibration', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Show FPS</span>${seg('showFps', [['true', 'On'], ['false', 'Off']])}</div>
         <div class="set-row"><span>Progress</span><button class="btn small" data-a="wipe">Reset all progress</button></div>
         <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px">
-          <span class="kicker">Solace Bay v${__VERSION__} \u2022 CC0 art: Quaternius, Kenney, Poly Haven \u2022 sound made in code</span>
+          <span class="kicker">Real Car Driving: Solace Bay v${__VERSION__} \u2022 CC0 art: Quaternius, Kenney, Poly Haven \u2022 sound made in code</span>
           <button class="btn primary" data-a="back">Done</button>
         </div>
       </div>`);
@@ -912,6 +961,10 @@ export class Menus {
         el.dataset.confirm = '1';
         el.textContent = 'Tap again to confirm';
       }
+    });
+    this.on(scr, '[data-a=layout]', () => {
+      this.close();
+      g.editControls(() => this.settings(from));
     });
     this.on(scr, '[data-a=back]', () => (from === 'title' ? this.title() : this.pause()));
   }
@@ -957,4 +1010,19 @@ export class Menus {
       </div>`, 'clear');
     this.on(scr, '[data-a=ok]', () => g.resume());
   }
+}
+
+/** Derived showroom numbers for a spec (pure). */
+export function carFacts(spec, r) {
+  const kw = (spec.torque * spec.peakRpm) / 9549;
+  const hp = Math.round(kw * 1.341);
+  const drive = { AWD: 'All-wheel drive', RWD: 'Rear-wheel drive', FWD: 'Front-wheel drive' }[spec.drive] || spec.drive;
+  const traction = spec.drive === 'AWD' ? 0.9 : spec.drive === 'RWD' ? 0.62 : 0.55;
+  const v = 27.78;
+  const tPower = (spec.mass * v * v) / (2 * kw * 1000) * 1.6;
+  const tGrip = v / (spec.grip * 9.81 * traction);
+  const zeroTo100 = Math.round((Math.max(tPower, tGrip) + 0.4) * 10) / 10;
+  const engine = spec.electric ? 'Dual electric motors' : `${spec.sound.cyl}-cylinder${spec.sound.hyper ? ' hybrid' : ''}`;
+  void r;
+  return { hp, drive, zeroTo100, engine };
 }

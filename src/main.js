@@ -154,7 +154,9 @@ class Game {
         this.effects = new Effects(this.scene);
         this.life = new AmbientLife(this.scene, this.world.plan, this.quality);
         this.weather = new Weather(this.scene, this.quality, new RNG(Date.now() & 0xffff));
-        this.weather.setEnabled(this.save.settings.weather !== false);
+        // Rain removed: it cost frame time and played sound with nothing to see.
+        this.weather.setEnabled(false);
+        this.scene.remove(this.weather.mesh);
         this.effects.setViewport(window.innerHeight * this.perf.scale);
       }],
       ['Fuelling up', () => {
@@ -214,6 +216,7 @@ class Game {
         this.hud = new Hud(ui, this.mapRenderer);
         this.hud.setUnits(this.save.settings.units);
         this.hud.onPause(() => this.pause());
+        this.hud.onRepair(() => this.repairCar());
         this.hud.onMinimap(() => {
           this.pause(false);
           this.menus.map('hud');
@@ -226,6 +229,10 @@ class Game {
           haptic: (ms) => this.haptic(ms),
         });
         this.touch.setMode(this.save.settings.steering);
+        this.touch.setWheelScale(this.save.settings.wheelSize ?? 1);
+        this.touch.setWheelStyle(this.player.spec.body);
+        requestAnimationFrame(() => this.touch.applyLayout(this.save.settings.layout || {}));
+        window.addEventListener('resize', () => this.touch.applyLayout(this.save.settings.layout || {}));
         this.input.sensitivity = this.save.settings.sensitivity;
         setWheelRotation(this.save.settings.wheelRotation);
         this.startBtn = document.createElement('div');
@@ -774,6 +781,7 @@ class Game {
 
   enterDrive() {
     this.state = 'drive';
+    if (this.touch) this.touch.setWheelStyle(this.player.spec.body);
     this.cranking = false;
     this.startBtn.classList.add('hidden');
     this.hud.show(true);
@@ -920,6 +928,67 @@ class Game {
     return true;
   }
 
+  /** Drag-to-place editor for the touch controls (from Settings). */
+  carDamage() {
+    return (this.save.damage && this.save.damage[this.player.spec.id]) || 0;
+  }
+
+  addDamage(v) {
+    if (!this.save.damage) this.save.damage = {};
+    const id = this.player.spec.id;
+    const before = this.save.damage[id] || 0;
+    const now = Math.min(100, before + v);
+    this.save.damage[id] = now;
+    if (before < 50 && now >= 50) this.hud.toast('Car badly damaged - tap REPAIR', 'bad');
+  }
+
+  /** Cheap one-tap repair: about $2.5 per percent, cheaper cars cost less. */
+  repairCost(dmg) {
+    const tier = Math.min(2, Math.max(0.6, (this.player.spec.price || 20000) / 60000));
+    return Math.max(10, Math.ceil(dmg * 2.5 * tier / 5) * 5);
+  }
+
+  repairCar() {
+    const dmg = this.carDamage();
+    if (dmg < 1) return;
+    const cost = this.repairCost(dmg);
+    if (this.save.cash < cost) {
+      this.hud.toast(`Need $${cost} to repair`, 'bad');
+      return;
+    }
+    this.save.cash -= cost;
+    this.save.damage[this.player.spec.id] = 0;
+    this.persist();
+    this.hud.setCash(this.save.cash);
+    this.hud.toast(`Repaired  -$${cost}`, 'gold');
+    this.audio.ui('success');
+  }
+
+  editControls(back) {
+    if (!this.touch) return;
+    this.touch.show(true);
+    this.touch.editLayout(true, (layout) => {
+      this.save.settings.layout = layout;
+      this.persist();
+    });
+    const bar = document.createElement('div');
+    bar.className = 'layout-bar';
+    bar.innerHTML = '<b>Drag any button to move it</b><button class="btn" data-a="reset">Reset</button><button class="btn sel" data-a="done">Done</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('[data-a=reset]').addEventListener('click', () => {
+      this.save.settings.layout = {};
+      this.touch.applyLayout({});
+      this.touch.editLayout(true, (layout) => { this.save.settings.layout = layout; this.persist(); });
+      this.persist();
+    });
+    bar.querySelector('[data-a=done]').addEventListener('click', () => {
+      this.touch.editLayout(false);
+      bar.remove();
+      if (this.state !== 'drive') this.touch.show(false);
+      back();
+    });
+  }
+
   selectCar(spec, colorIdx) {
     this.save.car = spec.id;
     this.save.colors[spec.id] = colorIdx;
@@ -961,10 +1030,10 @@ class Game {
     }
     if (k === 'steering') this.touch.setMode(v);
     if (k === 'sensitivity') this.input.sensitivity = v;
+    if (k === 'wheelSize' && this.touch) this.touch.setWheelScale(v);
     if (k === 'wheelRotation') setWheelRotation(v);
     if (k === 'music' || k === 'sfx') this.audio.setVolumes(s.sfx, s.music);
     if (k === 'units') this.hud.setUnits(v);
-    if (k === 'weather') this.weather.setEnabled(v);
     if (k === 'bloom') this.post.setBloom(v ?? this.quality.bloom);
     if (k === 'fpsCap') {
       this.perf.cap = v;
@@ -1237,18 +1306,15 @@ class Game {
       this.player.updateVisuals(dt);
     }
     if (live) {
-      const rain = this.weather.update(dt, this.camera, { x: p.vx, z: p.vz });
+      // Showers only in the open world: track modes never hide rain behind a
+      // sound with no visible cause.
+      const rain = 0; // no weather (removed for performance)
       this.env.rain = rain;
       p.wet = rain;
       this.traffic.rain = rain;
       // Fewer cars between 1am and 5am.
       const h = this.hour;
       this.traffic.density = (h >= 1 && h < 5 ? 0.45 : h >= 0 && h < 1 ? 0.7 : h >= 5 && h < 6 ? 0.7 : 1) * (this.cityTraffic ?? 0.8);
-      this.audio.setRain(rain);
-      for (const e of this.weather.events) {
-        if (e.type === 'thunder') this.audio.thunder(e.delay);
-        if (e.type === 'rainStart' && this.state === 'drive') this.hud.toast('Rain rolling in. Roads are slippery', 'info');
-      }
       if (!this.track) this.life.update(dt, this.env.night, this.player.position);
       // The ferry sounds its horn now and then.
       this.hornTimer = (this.hornTimer ?? 40) - dt;
@@ -1265,7 +1331,6 @@ class Game {
       this.effects.update(dt);
     }
     this.env.update(dt, this.clock, this.state === 'title' && !this.freezeCam ? this.titleFocus : this.player.position);
-    if (this.weather.flash > 0) this.renderer.toneMappingExposure += this.weather.flash * 1.4;
     // City LOD/culling/streaming is paused while a track replaces the city.
     if (!this.track) {
       const lodForce = this.culler.timer <= 0; // teleports reset the culler timer
@@ -1335,6 +1400,7 @@ class Game {
       this.peds.update(dt, p);
     }
     // ---- feedback ----
+    if (ev.impact > 3.5 && !track) this.addDamage((ev.impact - 3.5) * 1.8);
     if (ev.impact > 1.5) {
       this.audio.impact(ev.impact);
       this.rig.addShake(Math.min(1, ev.impact / 10));
@@ -1467,6 +1533,17 @@ class Game {
     const surface = SURF_NAMES[player.surfaceType];
     player.surfaceRough = surface === 'dirt' || surface === 'grass' || surface === 'sand' ? 1 : surface === 'curb' ? 0.6 : 0.15;
     this.effects.carEffects(player, dt, surface);
+    const dmg = track ? 0 : this.carDamage();
+    player.physics.powerScale = 1 - dmg * 0.0045;
+    this.hud.setDamage(dmg, this.repairCost(dmg));
+    if (dmg > 55 && Math.random() < dt * (dmg / 12)) {
+      // Damaged engine: grey-black smoke from under the bonnet.
+      const ph = player.physics;
+      const fx = -Math.sin(ph.yaw), fz = -Math.cos(ph.yaw);
+      const L = player.spec.dims ? player.spec.dims.length * 0.38 : 1.6;
+      const g = dmg > 80 ? 0.28 : 0.55;
+      this.effects.emit(ph.x + fx * L, player.groundY + 1.0, ph.z + fz * L, (Math.random() - 0.5) * 0.6 - ph.vx * 0.2, 1.2 + Math.random(), (Math.random() - 0.5) * 0.6 - ph.vz * 0.2, 0.5, 1.8, [g, g, g + 0.02], 0.35, 2.4);
+    }
     this.audio.updateEngine(p, dt);
     // ---- nitro feedback: flames, FOV punch, speed lines, roar ----
     const boosting = p.boosting;
@@ -1709,7 +1786,7 @@ async function boot() {
   try {
     game = new Game();
   } catch (e) {
-    if (label) label.textContent = 'Solace Bay needs a device with WebGL 2 graphics support.';
+    if (label) label.textContent = 'Real Car Driving: Solace Bay needs a device with WebGL 2 graphics support.';
     window.__bootError = e.message;
     return;
   }

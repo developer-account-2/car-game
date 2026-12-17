@@ -5,6 +5,7 @@ export const DEFAULT_SAVE = {
   cash: 1500,
   // The flagship Apex is the player's main car from the start (1.2).
   owned: ['apex', 'pip'],
+  damage: {},
   car: 'apex',
   colors: { apex: 0, pip: 0 },
   stats: { distance: 0, jobs: 0, bestDrift: 0, topSpeed: 0, playTime: 0 },
@@ -17,6 +18,8 @@ export const DEFAULT_SAVE = {
     steering: 'wheel', // wheel | buttons | tilt
     sensitivity: 1,
     wheelRotation: 270, // degrees the steering wheel turns to full lock (90-900)
+    wheelSize: 1, // on-screen steering wheel scale (0.7-1.5)
+    layout: {}, // moved touch controls: { key: { x, y } } screen fractions
     trafficDensity: 50, // Endless Highway lobby, percent
     music: 0.5,
     sfx: 0.9,

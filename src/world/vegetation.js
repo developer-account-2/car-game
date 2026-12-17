@@ -208,7 +208,7 @@ export async function upgradeVegetation(world, assets, quality) {
           p.set(it.x, CURB_H, it.z);
           e.set(0, rng.float(0, Math.PI * 2), 0);
           s.setScalar(k * it.s);
-        }, { castShadow: shadow });
+        }, { castShadow: false });
       });
       chunkLod(world, mergeChunkMaps(maps), pg.palms, near, far * 0.75);
       done.push('palms');
@@ -227,7 +227,7 @@ export async function upgradeVegetation(world, assets, quality) {
         p.set(it.x, CURB_H, it.z);
         e.set(0, rng.float(0, Math.PI * 2), 0);
         s.setScalar(k * it.s);
-      }, { castShadow: shadow });
+      }, { castShadow: false });
     });
     chunkLod(world, mergeChunkMaps(maps), pg.trees, near * 0.8, far * 0.75);
     done.push('trees');

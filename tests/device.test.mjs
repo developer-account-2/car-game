@@ -21,7 +21,7 @@ test('device: sharp scale never below native, capped by tier and pixel budget', 
   assert.ok(hi.scaleCap >= 2 && hi.scaleCap <= 2.25);
   const lo = decideDevice({ gpu: 'Mali-G52', memory: 3, cores: 8, dpr: 2, shortSide: 360, mobile: true });
   assert.equal(lo.tier, 'low');
-  assert.ok(lo.scaleCap >= 1 && lo.scaleCap <= 1.35);
+  assert.ok(lo.scaleCap >= 1 && lo.scaleCap <= 1.5);
   assert.equal(decideDevice({ gpu: 'Adreno (TM) 740', memory: 2, cores: 8, dpr: 3, shortSide: 393, mobile: true }).tier, 'low', 'low RAM wins');
   assert.equal(decideDevice({ dpr: 1, shortSide: 1080 }).scaleCap, 1);
 });

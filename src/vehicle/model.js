@@ -308,7 +308,7 @@ export function sculptMaterials(envMap, color, { clearcoat = true } = {}) {
   const Paint = clearcoat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   // Real car paint: a mostly dielectric base coat under a glossy clear coat.
   // (High metalness turned light colours into liquid chrome.)
-  const paint = new Paint({ color, metalness: clearcoat ? 0.18 : 0.3, roughness: clearcoat ? 0.42 : 0.3, envMap, envMapIntensity: 1.0 });
+  const paint = new Paint({ color, metalness: clearcoat ? 0.2 : 0.3, roughness: clearcoat ? 0.34 : 0.3, envMap, envMapIntensity: 1.0 });
   if (clearcoat) {
     paint.clearcoat = 1;
     paint.clearcoatRoughness = 0.07;
@@ -325,6 +325,7 @@ export function sculptMaterials(envMap, color, { clearcoat = true } = {}) {
     headlight: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 0.9, metalness: 0.1, roughness: 0.05, envMap }),
     taillight: new THREE.MeshStandardMaterial({ color: 0x5a0606, emissive: 0xff2010, emissiveIntensity: 0.15, metalness: 0.2, roughness: 0.15, envMap }),
     amber: new THREE.MeshStandardMaterial({ color: 0xc87a10, emissive: 0xff9a20, emissiveIntensity: 0.2, metalness: 0.2, roughness: 0.2, envMap }),
+    plate: new THREE.MeshStandardMaterial({ color: 0xeeeee6, metalness: 0, roughness: 0.5, envMap, envMapIntensity: 0.5 }),
   };
 }
 
@@ -341,7 +342,7 @@ function buildSculptedPlayerCar(spec, color, envMap, opts = {}) {
   const root = new THREE.Group();
   const body = new THREE.Group(); // pitches/rolls on suspension
   root.add(body);
-  for (const k of ['paint', 'glass', 'trim', 'chrome', 'headlight', 'taillight', 'amber', 'rubber']) {
+  for (const k of ['paint', 'glass', 'trim', 'chrome', 'headlight', 'taillight', 'amber', 'rubber', 'plate']) {
     if (!parts[k]) continue;
     const m = new THREE.Mesh(parts[k], mats[k]);
     m.castShadow = k === 'paint' || k === 'trim';
@@ -651,7 +652,7 @@ export function buildTrafficGeometry(body, dims, near = false) {
   const list = [
     col(parts.paint, police ? 0xf2f2f2 : 0xffffff), col(parts.glass, 0x0c1218), col(parts.trim, 0x16171a),
     col(parts.chrome, 0xb9bcc2), col(parts.headlight, 0xf0eee6, 1), col(parts.taillight, 0x8a1010, 2),
-    col(parts.amber, 0xd08418), col(parts.rubber, 0x18191b),
+    col(parts.amber, 0xd08418), col(parts.rubber, 0x18191b), col(parts.plate, 0xe6e6de),
   ].filter(Boolean);
   for (const w of parts.wheels) {
     const wg = wheelParts(dims.wheelR, parts.tyreW, { lod: 1, rim: parts.style.rim, side: w.side });

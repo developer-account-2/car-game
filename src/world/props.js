@@ -244,7 +244,7 @@ export function buildProps(plan, quality) {
       const v = rng.float(0.82, 1.12);
       col.setRGB(v * rng.float(0.95, 1.05), v, v * rng.float(0.9, 1.0));
       return { color: true };
-    }, { castShadow: shadow }));
+    }, { castShadow: false }));
   }
   const palmMat = swayMaterial({ side: THREE.DoubleSide }, 0.0026);
   group.add(propGroups.palms = instanced(palmGeometry(), palmMat, props.palms, (it, p, e, s, col) => {
@@ -254,7 +254,7 @@ export function buildProps(plan, quality) {
     const v = rng.float(0.88, 1.1);
     col.setRGB(v, v, v);
     return { color: true };
-  }, { castShadow: shadow }));
+  }, { castShadow: false }));
 
   group.add(instanced(benchGeometry(), lit, props.benches, (it, p, e, s) => {
     p.set(it.x, CURB_H, it.z);

@@ -201,7 +201,7 @@ export class VehiclePhysics {
         this.limiter = true;
       }
     }
-    let driveForce = driveTorque * ratio * 0.86 / s.dims.wheelR;
+    let driveForce = driveTorque * ratio * 0.86 / s.dims.wheelR * (this.powerScale ?? 1);
     // Nitro: an arcade push on the body (not through the tyres, so it is
     // felt even when the car is traction-limited), fading near the limiter.
     const boostF = boost > 0 && vxB > 0 ? boost * m * GRAVITY * 0.42 * clamp(((s.vmax || Infinity) - vxB) / 3, 0, 1) : 0;

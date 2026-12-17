@@ -1,6 +1,6 @@
 {
   "appId": "com.solacebay.drive",
-  "appName": "Solace Bay",
+  "appName": "Real Car Driving: Solace Bay",
   "webDir": "dist",
   "ios": {
     "contentInset": "never",

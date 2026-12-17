@@ -8,7 +8,7 @@ export const QUALITY = {
     shadows: false,
     shadowMapSize: 0,
     maxPixelRatio: 1.5,
-    minPixelRatio: 1.0,
+    minPixelRatio: 1.25,
     drawDistance: 480,
     viewDistance: 1000,
     textureTier: '1k',
@@ -96,6 +96,7 @@ export function presetFor(name, nav = typeof navigator !== 'undefined' ? navigat
     if (mem < 8) q.textureTier = '1k';
   }
   if (name === 'medium') {
+    q.msaa = 4; // bloom path renders off-screen: keep edges smooth
     q.maxPixelRatio = 1.75;
     q.minPixelRatio = 1.25;
     q.shadowMapSize = 1024;

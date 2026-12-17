@@ -1,20 +1,64 @@
 import { wheelRotation } from '../vehicle/steering.js';
 // On-screen driving controls (multi-touch via Pointer Events).
-const WHEEL_SVG = `
+// Steering wheels: every car class has its own wheel (rim, spokes, hub).
+// All share the 200x200 frame and the #wheel-rot group the controls rotate.
+const WHEELS = {
+  // Sport: thick black leather rim, three slim spokes, red 12 o'clock stripe.
+  sport: { rim: '#1a1b1f', rimW: 15, stitch: '#c0392b', top: '#e0322b', hub: '#141518', spokes: 'tri', badge: '' },
+  // Hyper: flat-bottom carbon rim, yellow stripe, display hub.
+  hyper: { rim: '#202227', rimW: 14, stitch: '#f2c230', top: '#f2c230', hub: '#0f1012', spokes: 'tri', flat: true, carbon: true },
+  // Comfort sedan / SUV: wide four-spoke with a big airbag hub.
+  comfort: { rim: '#2a2725', rimW: 16, stitch: '#5b544c', top: '', hub: '#24221f', spokes: 'four', bigHub: true },
+  // Truck / pickup: chunky rim, two heavy spokes.
+  truck: { rim: '#26282b', rimW: 18, stitch: '', top: '', hub: '#1e2023', spokes: 'two', bigHub: true },
+  // Muscle: wood rim, polished three-spoke with slots.
+  muscle: { rim: '#6b3b1e', rimW: 12, stitch: '', top: '', hub: '#b7bcc4', spokes: 'slot', wood: true },
+  // Rally / offroad: deep-dish suede, six bolts, orange top marker.
+  rally: { rim: '#2c2d30', rimW: 16, stitch: '', top: '#ff7a1a', hub: '#1a1b1e', spokes: 'dish' },
+  // Electric: slim two-spoke yoke-like wheel with a light bar.
+  electric: { rim: '#e8eaee', rimW: 11, stitch: '', top: '#3fb8ff', hub: '#d9dce1', spokes: 'two', light: true },
+};
+const WHEEL_OF_BODY = { hyper: 'hyper', coupe: 'sport', hatch: 'sport', sedan: 'comfort', suv: 'electric', police: 'comfort', pickup: 'truck', muscle: 'muscle', offroad: 'rally', rally: 'rally' };
+
+export function wheelSvg(kind = 'sport') {
+  const w = WHEELS[kind] || WHEELS.sport;
+  const r = 88;
+  const ring = w.flat
+    ? `<path d="M-60 66 A${r} ${r} 0 1 1 60 66 Z" fill="none" stroke="${w.rim}" stroke-width="${w.rimW}" stroke-linejoin="round"/>`
+    : `<circle r="${r}" fill="none" stroke="${w.rim}" stroke-width="${w.rimW}"/>`;
+  const grain = w.wood
+    ? `<circle r="${r}" fill="none" stroke="#8a5328" stroke-width="${w.rimW - 6}" stroke-dasharray="14 6" opacity="0.55"/>`
+    : w.carbon ? `<circle r="${r}" fill="none" stroke="#3a3d44" stroke-width="${w.rimW - 4}" stroke-dasharray="3 3" opacity="0.6"/>` : '';
+  const stitch = w.stitch ? `<circle r="${r + w.rimW / 2 - 3}" fill="none" stroke="${w.stitch}" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.8"/><circle r="${r - w.rimW / 2 + 3}" fill="none" stroke="${w.stitch}" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.8"/>` : '';
+  const spokeFill = w.wood ? '#c5cad1' : w.light ? '#c9ccd2' : '#2b2e35';
+  const spokes = {
+    tri: `<path d="M-80 -6 L-26 -10 Q0 -22 26 -10 L80 -6 L80 10 L28 14 Q0 30 -28 14 L-80 10 Z" fill="${spokeFill}"/><path d="M-10 22 L10 22 L13 ${w.flat ? 66 : 80} L-13 ${w.flat ? 66 : 80} Z" fill="${spokeFill}"/>`,
+    four: `<path d="M-82 -10 L-30 -14 L-30 6 L-82 2 Z M82 -10 L30 -14 L30 6 L82 2 Z" fill="${spokeFill}"/><path d="M-40 20 L-18 26 L-40 78 L-58 70 Z M40 20 L18 26 L40 78 L58 70 Z" fill="${spokeFill}"/>`,
+    two: `<path d="M-84 -4 L-30 -16 L30 -16 L84 -4 L84 16 L30 22 L-30 22 L-84 16 Z" fill="${spokeFill}"/>`,
+    slot: `<g fill="${spokeFill}">${[0, 120, 240].map((a) => `<g transform="rotate(${a + 90})"><path d="M-9 20 L9 20 L7 84 L-7 84 Z"/><rect x="-2.5" y="34" width="5" height="40" rx="2.5" fill="#6d727b"/></g>`).join('')}</g>`,
+    dish: `<circle r="62" fill="none" stroke="#3a3c41" stroke-width="6" opacity="0.8"/><path d="M-80 -6 L-24 -12 L24 -12 L80 -6 L80 8 L24 12 L-24 12 L-80 8 Z" fill="${spokeFill}"/><path d="M-9 16 L9 16 L11 80 L-11 80 Z" fill="${spokeFill}"/>`,
+  }[w.spokes];
+  const hubR = w.bigHub ? 32 : 24;
+  const bolts = w.spokes === 'dish' ? [0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${Math.cos((a * Math.PI) / 180) * 17}" cy="${Math.sin((a * Math.PI) / 180) * 17}" r="2.4" fill="#9aa0a8"/>`).join('') : '';
+  const light = w.light ? `<rect x="-26" y="-4" width="52" height="5" rx="2.5" fill="#3fb8ff" opacity="0.9"/>` : '';
+  const top = w.top ? `<rect x="-5" y="${-r - w.rimW / 2}" width="10" height="${w.rimW}" rx="2" fill="${w.top}"/>` : '';
+  return `
 <svg viewBox="-100 -100 200 200">
-  <defs>
-    <radialGradient id="wg" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#4a4f5c"/><stop offset="1" stop-color="#16181e"/></radialGradient>
-  </defs>
+  <defs><radialGradient id="whub" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
   <g id="wheel-rot">
-    <circle r="92" fill="none" stroke="url(#wg)" stroke-width="16"/>
-    <circle r="92" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
-    <path d="M-84 -8 L-28 -12 Q0 -30 28 -12 L84 -8 L84 10 L30 14 Q0 40 -30 14 L-84 10 Z" fill="#23262e" stroke="rgba(255,255,255,0.12)"/>
-    <path d="M-12 18 L12 18 L16 84 L-16 84 Z" fill="#23262e" stroke="rgba(255,255,255,0.12)"/>
-    <circle r="22" fill="#1b1d23" stroke="rgba(255,180,84,0.7)" stroke-width="2"/>
-    <text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#ffb454" font-family="sans-serif">SB</text>
-    <rect x="-4" y="-100" width="8" height="14" rx="2" fill="#ffb454"/>
+    ${spokes}
+    ${ring}${grain}${stitch}
+    <circle r="${r}" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+    <circle r="${hubR}" fill="${w.hub}" stroke="rgba(0,0,0,0.5)" stroke-width="2"/>
+    <circle r="${hubR}" fill="url(#whub)"/>
+    ${bolts}${light}${top}
   </g>
 </svg>`;
+}
+const WHEEL_SVG = wheelSvg('sport');
+
+// Controls the player can drag anywhere (positions saved as screen fractions).
+export const MOVABLE = ['nitro', 'hb', 'side-btns', 'wheel', 'gas', 'brake', 'arrows'];
 
 export class TouchControls {
   constructor(root, input, callbacks) {
@@ -24,13 +68,13 @@ export class TouchControls {
     this.el = document.createElement('div');
     this.el.id = 'controls';
     this.el.innerHTML = `
-      <div class="ctl wheel">${WHEEL_SVG}</div>
-      <div class="ctl arrows hidden"><div class="ab" data-dir="-1">&#9664;</div><div class="ab" data-dir="1">&#9654;</div></div>
-      <div class="ctl pedal brake"><i class="pfill"></i><span>BRAKE</span></div>
-      <div class="ctl pedal gas"><i class="pfill"></i><span>GAS</span></div>
-      <div class="ctl cbtn hb">HAND<br>BRAKE</div>
-      <div class="ctl nitro"><svg viewBox="0 0 64 64"><circle class="nt-track" cx="32" cy="32" r="28"/><circle class="nt-fill" cx="32" cy="32" r="28"/></svg><span>NITRO</span></div>
-      <div class="ctl side-btns">
+      <div class="ctl wheel" data-move="wheel">${WHEEL_SVG}</div>
+      <div class="ctl arrows hidden" data-move="arrows"><div class="ab" data-dir="-1">&#9664;</div><div class="ab" data-dir="1">&#9654;</div></div>
+      <div class="ctl pedal brake" data-move="brake"><i class="pfill"></i><span>BRAKE</span></div>
+      <div class="ctl pedal gas" data-move="gas"><i class="pfill"></i><span>GAS</span></div>
+      <div class="ctl cbtn hb" data-move="hb">HAND<br>BRAKE</div>
+      <div class="ctl nitro" data-move="nitro"><svg viewBox="0 0 64 64"><circle class="nt-track" cx="32" cy="32" r="28"/><circle class="nt-fill" cx="32" cy="32" r="28"/></svg><span>NITRO</span></div>
+      <div class="ctl side-btns" data-move="side-btns">
         <div class="cbtn" data-act="horn">HORN</div>
         <div class="cbtn" data-act="cam">CAM</div>
         <div class="cbtn" data-act="radio">FM</div>
@@ -67,6 +111,89 @@ export class TouchControls {
         });
       }
     }
+  }
+
+  /** Swap the steering wheel artwork for this car (keeps the current angle). */
+  setWheelStyle(body) {
+    const kind = WHEEL_OF_BODY[body] || 'sport';
+    if (kind === this.wheelKind) return;
+    this.wheelKind = kind;
+    this.wheelEl.innerHTML = wheelSvg(kind);
+    this.wheelRot = this.el.querySelector('#wheel-rot');
+    this.wheelRot.setAttribute('transform', `rotate(${(this.angle || 0).toFixed(1)})`);
+  }
+
+  /** Wheel size multiplier from Settings (0.7-1.5). */
+  setWheelScale(k) {
+    this.el.style.setProperty('--wheel-scale', String(k || 1));
+    if (this.layout) requestAnimationFrame(() => this.applyLayout(this.layout));
+  }
+
+  /** Place moved controls: layout = { key: { x, y } } as screen fractions (centre). */
+  applyLayout(layout = {}) {
+    this.layout = layout;
+    for (const el of this.el.querySelectorAll('[data-move]')) {
+      const p = layout[el.dataset.move];
+      if (!p) {
+        for (const k of ['left', 'top', 'right', 'bottom', 'marginLeft', 'marginTop']) el.style[k] = '';
+        continue;
+      }
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      el.style.left = `${(p.x * 100).toFixed(2)}%`;
+      el.style.top = `${(p.y * 100).toFixed(2)}%`;
+      el.style.marginLeft = `${-el.offsetWidth / 2}px`;
+      el.style.marginTop = `${-el.offsetHeight / 2}px`;
+    }
+  }
+
+  /**
+   * Layout editor: every control becomes draggable; the controls do nothing
+   * while editing. onChange(layout) is called after each drop.
+   */
+  editLayout(on, onChange) {
+    this.editing = on;
+    this.el.classList.toggle('editing', on);
+    if (this.editHandler) {
+      this.el.removeEventListener('pointerdown', this.editHandler, true);
+      this.editHandler = null;
+    }
+    if (!on) return;
+    this.releaseAll();
+    const layout = { ...(this.layout || {}) };
+    this.editHandler = (e) => {
+      const el = e.target.closest('[data-move]');
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const r = el.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      el.classList.add('dragging');
+      const move = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        const hw = r.width / 2 / W;
+        const hh = r.height / 2 / H;
+        const x = Math.min(1 - hw, Math.max(hw, (ev.clientX - dx) / W));
+        const y = Math.min(1 - hh, Math.max(hh, (ev.clientY - dy) / H));
+        layout[el.dataset.move] = { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 };
+        this.applyLayout(layout);
+      };
+      const up = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        el.classList.remove('dragging');
+        onChange({ ...layout });
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    };
+    this.el.addEventListener('pointerdown', this.editHandler, true);
   }
 
   setMode(mode) {

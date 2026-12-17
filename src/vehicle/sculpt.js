@@ -314,7 +314,7 @@ export function sculptCar(body, dims, opts = {}) {
     return g.toNonIndexed();
   };
 
-  const out = { paint: [sub(groups.paint)], glass: [sub(groups.glass)], trim: [sub(groups.trim)], chrome: [], head: [], tail: [], rubber: [], amber: [] };
+  const out = { paint: [sub(groups.paint)], glass: [sub(groups.glass)], trim: [sub(groups.trim)], chrome: [], head: [], tail: [], rubber: [], amber: [], plate: [] };
 
   // ---- surface patches (lamps, cladding) ----
   const stationAt = (t) => {
@@ -404,8 +404,12 @@ export function sculptCar(body, dims, opts = {}) {
   {
     const gw = s0.w * (st.lamp === 'round' ? 0.62 : st.smoothNose ? 0.9 : 1.1);
     const gy = st.smoothNose ? s0.yB + 0.08 : (s0.yB + s0.yS) / 2 - 0.02;
-    const gh = st.smoothNose ? 0.06 : Math.max(0.08, (s0.yS - s0.yB) * 0.42);
+    const gh = st.smoothNose ? 0.05 : Math.max(0.07, (s0.yS - s0.yB) * 0.3);
     plate(gw, gh, 0, gy, zN - 0.004, out.trim, 0.012);
+    if (!lod && !st.smoothNose) {
+      const n = st.boxy || st.bed ? 3 : 2;
+      for (let k = 1; k <= n; k++) plate(gw * 0.96, 0.012, 0, gy - gh / 2 + (gh * k) / (n + 1), zN - 0.01, st.wing === 'hyper' || st.intakes ? out.trim : out.chrome, 0.008);
+    }
     // Chrome surround on trucks and the muscle car.
     if (!lod && (st.boxy || st.bed || st.wing === 'duck')) {
       plate(gw + 0.04, 0.02, 0, gy + gh / 2, zN - 0.008, out.chrome, 0.012);
@@ -416,13 +420,15 @@ export function sculptCar(body, dims, opts = {}) {
     }
   }
   if (squareBack && !st.bus) {
-    const ww = sE.w * 1.35;
-    const wh = Math.max(0.2, (sE.yR - sE.yS) * 0.72);
-    plate(ww, wh, 0, sE.yS + (sE.yR - sE.yS) * 0.48, zT + 0.006, out.glass, 0.012);
+    const ww = sE.w * 1.22;
+    const wh = Math.max(0.16, (sE.yR - sE.yS) * 0.45);
+    plate(ww, wh, 0, sE.yS + (sE.yR - sE.yS) * 0.6, zT + 0.006, out.glass, 0.012);
   }
   // Number plates.
-  plate(0.52, 0.12, 0, s0.yB + 0.12, zN - 0.02, out.chrome, 0.01);
-  plate(0.52, 0.12, 0, (sE.yB + sE.yS) / 2, zT + 0.02, out.chrome, 0.01);
+  plate(0.5, 0.11, 0, s0.yB + 0.12, zN - 0.02, out.plate, 0.01);
+  plate(0.5, 0.11, 0, (sE.yB + sE.yS) / 2, zT + 0.02, out.plate, 0.01);
+  plate(0.53, 0.13, 0, s0.yB + 0.12, zN - 0.014, out.trim, 0.006);
+  plate(0.53, 0.13, 0, (sE.yB + sE.yS) / 2, zT + 0.014, out.trim, 0.006);
   // Light bar across the tail.
   if (st.lamp === 'blade' || st.lamp === 'bar') plate(sE.w * 1.5, 0.035, 0, sE.yS - 0.08, zT + 0.012, out.tail, 0.012);
   // Exhausts.
@@ -629,6 +635,7 @@ export function sculptCar(body, dims, opts = {}) {
     taillight: ms(out.tail),
     amber: ms(out.amber),
     rubber: ms(out.rubber),
+    plate: ms(out.plate),
     wheels,
     tyreW,
     noseZ: zN,
